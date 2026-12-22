@@ -167,7 +167,10 @@
     hudNextBubble: null,
     sceneHint: null,
     levelCompleteBanner: null,
+    completeEyebrow: null,
     completeTitle: null,
+    completeStats: null,
+    continueLevelBtn: null,
     replaySequenceBtn: null,
     gameOverBanner: null,
     gameOverStats: null,
@@ -267,7 +270,10 @@
     }
 
     if (dom.hudLevel) {
-      dom.hudLevel.textContent = `${state.currentLevel} / ${CONFIG.totalLevels}`;
+      const levelDef = levelRegistry.get(state.currentLevel);
+      dom.hudLevel.textContent = levelDef
+        ? `${state.currentLevel}/${CONFIG.totalLevels} · ${levelDef.name}`
+        : `${state.currentLevel} / ${CONFIG.totalLevels}`;
     }
 
     if (dom.hudLives) {
@@ -301,7 +307,9 @@
     }
 
     if (dom.footerLevelInfo) {
-      dom.footerLevelInfo.textContent = `v0.11.0 · ${CONFIG.totalLevels} Levels`;
+      const levelDef = levelRegistry.get(state.currentLevel);
+      const levelLabel = levelDef ? levelDef.name : `Level ${state.currentLevel}`;
+      dom.footerLevelInfo.textContent = `v0.12.0 · ${levelLabel}`;
     }
   }
 
@@ -982,6 +990,17 @@
   })();
 
   /* -------------------------------------------------------------------------
+   * 8a-5. Phase 12 — Level 1 Configuration (Reusable for Levels 2–5)
+   * ---------------------------------------------------------------------- */
+  const LEVEL_1 = Object.freeze({
+    id: 1,
+    name: 'Warm Up',
+    sequence: [1, 2, 3, 4, 5],
+    speedMultiplier: 0.72, // Slow, beginner-friendly pace
+    bonusPoints: CONFIG.sequenceBonusPoints,
+  });
+
+  /* -------------------------------------------------------------------------
    * 8b. Phase 04–05 — Bubble Sprite Class & Scene Module
    *     Kept separate from the main game loop via setActiveModule().
    *     No player popping or bubble-to-bubble collision implemented yet.
@@ -1305,20 +1324,22 @@
   }
 
   /**
-   * Computes a consistent, responsive speed scale based on playfield size.
+   * Computes a consistent, responsive speed scale based on playfield size
+   * and the active level's difficulty multiplier.
    */
-  function computeBaseSpeed(bounds) {
+  function computeBaseSpeed(bounds, speedMultiplier = 1) {
     const minSide = Math.min(bounds.width, bounds.height);
-    return Math.min(92, Math.max(46, minSide * 0.145));
+    const raw = Math.min(92, Math.max(46, minSide * 0.145));
+    return raw * speedMultiplier;
   }
 
   /**
-   * Places the 5 numbered bubbles randomly within safe canvas boundaries
+   * Places numbered bubbles randomly within safe canvas boundaries
    * without overlapping, each with a unique velocity speed and direction.
    */
-  function createNonOverlappingBubbles(count, bounds) {
+  function createNonOverlappingBubbles(count, bounds, speedMultiplier = 1) {
     const radius = computeBubbleRadius(bounds);
-    const baseSpeed = computeBaseSpeed(bounds);
+    const baseSpeed = computeBaseSpeed(bounds, speedMultiplier);
     const edgeMargin = Math.max(10, radius * 0.25);
     const gap = Math.max(14, radius * 0.45);
 
@@ -1402,8 +1423,13 @@
 
     ensureLayout(bounds) {
       if (!bounds || bounds.width < 1 || bounds.height < 1) return;
+      const levelDef = levelRegistry.get(state.currentLevel) || LEVEL_1;
       if (this.bubbles.length === 0 && !state.isLevelComplete) {
-        this.bubbles = createNonOverlappingBubbles(state.sequence.length, bounds);
+        this.bubbles = createNonOverlappingBubbles(
+          state.sequence.length,
+          bounds,
+          levelDef.speedMultiplier
+        );
       } else {
         const newRadius = computeBubbleRadius(bounds);
         for (let i = 0; i < this.bubbles.length; i++) {
@@ -1413,6 +1439,8 @@
     },
 
     resetSequence() {
+      const levelDef = levelRegistry.get(state.currentLevel) || LEVEL_1;
+      state.sequence = levelDef.sequence.slice();
       state.sequenceIndex = 0;
       state.isLevelComplete = false;
       state.isGameOver = false;
@@ -1425,7 +1453,8 @@
       ScoreManager.clearLevelPopLocks(state.currentLevel);
       this.bubbles = createNonOverlappingBubbles(
         state.sequence.length,
-        state.playfield
+        state.playfield,
+        levelDef.speedMultiplier
       );
 
       if (dom.levelCompleteBanner) {
@@ -1438,7 +1467,7 @@
       }
 
       updateHud();
-      setSceneHint(`Pop bubble ${state.sequence[0]} next`, 'neutral');
+      setSceneHint(`Level ${levelDef.id}: Pop bubble ${state.sequence[0]} next`, 'neutral');
     },
 
     startNewGame() {
@@ -1533,8 +1562,15 @@
         'success'
       );
 
+      const levelDef = levelRegistry.get(state.currentLevel) || LEVEL_1;
+      if (dom.completeEyebrow) {
+        dom.completeEyebrow.textContent = `Level ${levelDef.id} Complete`;
+      }
       if (dom.completeTitle) {
-        dom.completeTitle.textContent = `Level ${state.currentLevel} Complete!`;
+        dom.completeTitle.textContent = `${levelDef.name} Cleared!`;
+      }
+      if (dom.completeStats) {
+        dom.completeStats.textContent = `Score: ${state.score} · +${CONFIG.sequenceBonusPoints} Bonus Awarded`;
       }
       if (dom.levelCompleteBanner) {
         dom.levelCompleteBanner.classList.remove('is-hidden');
@@ -2030,6 +2066,13 @@
       }
     }
 
+    if (dom.continueLevelBtn) {
+      dom.continueLevelBtn.addEventListener('click', () => {
+        if (state.isTransitioning) return;
+        setSceneHint('Level 2 is ready for the next phase!', 'neutral');
+      });
+    }
+
     if (dom.replaySequenceBtn) {
       dom.replaySequenceBtn.addEventListener('click', () => {
         BubbleScene.resetSequence();
@@ -2068,7 +2111,10 @@
     dom.hudNextBubble = document.getElementById('hudNextBubble');
     dom.sceneHint = document.getElementById('sceneHint');
     dom.levelCompleteBanner = document.getElementById('levelCompleteBanner');
+    dom.completeEyebrow = document.getElementById('completeEyebrow');
     dom.completeTitle = document.getElementById('completeTitle');
+    dom.completeStats = document.getElementById('completeStats');
+    dom.continueLevelBtn = document.getElementById('continueLevelBtn');
     dom.replaySequenceBtn = document.getElementById('replaySequenceBtn');
     dom.gameOverBanner = document.getElementById('gameOverBanner');
     dom.gameOverStats = document.getElementById('gameOverStats');
@@ -2103,6 +2149,7 @@
     syncAudioUI();
     syncMotionUI();
     syncFullscreenButton();
+    registerLevel(1, LEVEL_1);
     updateHud();
     setActiveModule(BubbleScene);
     bindEvents();

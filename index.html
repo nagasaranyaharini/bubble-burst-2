@@ -429,11 +429,16 @@
                 aria-live="polite"
                 aria-hidden="true"
               >
-                <p class="complete-eyebrow" id="completeEyebrow">Sequence Complete</p>
-                <h2 class="complete-title" id="completeTitle">Level 1 Complete!</h2>
-                <p class="complete-subtitle">All 5 bubbles popped in the right order.</p>
-                <button type="button" class="play-button play-button--compact" id="replaySequenceBtn">
-                  <span class="play-button__label">Play Again</span>
+                <p class="complete-eyebrow" id="completeEyebrow">Level 1 Complete</p>
+                <h2 class="complete-title" id="completeTitle">Warm Up Cleared!</h2>
+                <p class="complete-subtitle" id="completeStats">
+                  Score: 100 &middot; +50 Bonus Awarded
+                </p>
+                <button type="button" class="play-button play-button--compact" id="continueLevelBtn">
+                  <span class="play-button__label">Continue</span>
+                </button>
+                <button type="button" class="ghost-button" id="replaySequenceBtn">
+                  Replay Level 1
                 </button>
               </div>
 
@@ -462,7 +467,7 @@
         <footer class="app-footer" role="contentinfo">
           <span class="footer-meta" id="canvasMetrics">Canvas: -- &times; --</span>
           <span class="footer-divider" aria-hidden="true"></span>
-          <span class="footer-meta" id="footerLevelInfo">v0.11.0 &middot; 5 Levels</span>
+          <span class="footer-meta" id="footerLevelInfo">v0.12.0 &middot; Level 1 Ready</span>
         </footer>
       </div>
     </section>
