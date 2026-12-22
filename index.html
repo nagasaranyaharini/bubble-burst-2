@@ -9,7 +9,7 @@
     <meta name="theme-color" content="#060b18" />
     <meta
       name="description"
-      content="Bubble Burst — A modern 2D HTML5 Canvas arcade game."
+      content="Bubble Burst — Pop Smart. Beat the Sequence. A modern 2D HTML5 Canvas arcade game."
     />
     <title>Bubble Burst</title>
 
@@ -17,51 +17,73 @@
     <link
       rel="icon"
       type="image/svg+xml"
-      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0%25' y1='0%25' x2='100%25' y2='100%25'%3E%3Cstop offset='0%25' stop-color='%2322d3ee'/%3E%3Cstop offset='100%25' stop-color='%23a855f7'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='%23060b18'/%3E%3Ccircle cx='32' cy='32' r='19' fill='none' stroke='url(%23g)' stroke-width='4'/%3E%3Ccircle cx='25' cy='24' r='4' fill='%2322d3ee' opacity='0.85'/%3E%3C/svg%3E"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0%25' y1='0%25' x2='100%25' y2='100%25'%3E%3Cstop offset='0%25' stop-color='%2322d3ee'/%3E%3Cstop offset='55%25' stop-color='%23a855f7'/%3E%3Cstop offset='100%25' stop-color='%23f472b6'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='%23060b18'/%3E%3Ccircle cx='32' cy='32' r='19' fill='none' stroke='url(%23g)' stroke-width='4'/%3E%3Ccircle cx='25' cy='24' r='4' fill='%2322d3ee' opacity='0.85'/%3E%3C/svg%3E"
     />
 
     <link rel="stylesheet" href="./style.css" />
     <script src="./script.js" defer></script>
   </head>
-  <body>
-    <div class="app-shell">
-      <!-- Top Header / HUD Shell -->
-      <header class="app-header" role="banner">
-        <div class="brand">
-          <span class="brand-mark" aria-hidden="true">
+  <body data-screen="landing">
+    <!-- ====================================================================
+         Landing Screen (Displayed First)
+         ==================================================================== -->
+    <section
+      class="screen screen-landing"
+      id="landingScreen"
+      aria-label="Bubble Burst landing screen"
+    >
+      <!-- Decorative Floating Bubbles -->
+      <div class="ambient-bubbles" aria-hidden="true">
+        <span class="bubble bubble--1"></span>
+        <span class="bubble bubble--2"></span>
+        <span class="bubble bubble--3"></span>
+        <span class="bubble bubble--4"></span>
+        <span class="bubble bubble--5"></span>
+        <span class="bubble bubble--6"></span>
+        <span class="bubble bubble--7"></span>
+        <span class="bubble bubble--8"></span>
+        <span class="bubble bubble--9"></span>
+        <span class="bubble bubble--10"></span>
+        <span class="bubble bubble--11"></span>
+      </div>
+
+      <!-- Minimal Top Utility Controls -->
+      <header class="landing-header">
+        <div
+          class="landing-brand"
+          aria-hidden="true"
+        >
+          <span class="brand-mark brand-mark--sm">
             <svg viewBox="0 0 32 32" fill="none">
               <defs>
-                <linearGradient id="brand-grad" x1="0" y1="0" x2="32" y2="32">
+                <linearGradient id="landing-brand-grad" x1="0" y1="0" x2="32" y2="32">
                   <stop offset="0%" stop-color="#22d3ee" />
-                  <stop offset="100%" stop-color="#a855f7" />
+                  <stop offset="55%" stop-color="#a855f7" />
+                  <stop offset="100%" stop-color="#f472b6" />
                 </linearGradient>
               </defs>
               <circle
                 cx="16"
                 cy="16"
                 r="11.5"
-                stroke="url(#brand-grad)"
+                stroke="url(#landing-brand-grad)"
                 stroke-width="2.5"
               />
               <circle cx="12.2" cy="11.8" r="2.2" fill="#22d3ee" opacity="0.9" />
             </svg>
           </span>
-          <span class="brand-title">Bubble Burst</span>
+          <span class="landing-brand-text">Arcade</span>
         </div>
 
-        <div class="header-controls" role="toolbar" aria-label="Game controls">
-          <span class="status-pill" id="statusPill" aria-live="polite">
-            <span class="status-dot" aria-hidden="true"></span>
-            <span id="statusText">Ready</span>
-          </span>
-
+        <div class="header-controls" role="toolbar" aria-label="Landing controls">
           <button
             type="button"
             class="icon-button"
-            id="audioToggleBtn"
+            data-action="toggle-audio"
+            id="landingAudioBtn"
             aria-label="Toggle sound"
             aria-pressed="true"
-            title="Toggle sound"
+            title="Mute sound"
           >
             <svg
               class="icon icon-sound-on"
@@ -96,13 +118,15 @@
           <button
             type="button"
             class="icon-button"
-            id="fullscreenToggleBtn"
-            aria-label="Toggle fullscreen"
-            aria-pressed="false"
-            title="Toggle fullscreen"
+            data-action="open-settings"
+            id="landingSettingsBtn"
+            aria-label="Open settings"
+            aria-haspopup="dialog"
+            aria-expanded="false"
+            title="Settings"
           >
             <svg
-              class="icon icon-expand"
+              class="icon"
               viewBox="0 0 24 24"
               fill="none"
               stroke="currentColor"
@@ -111,61 +135,324 @@
               stroke-linejoin="round"
               aria-hidden="true"
             >
-              <path d="M8 3H5a2 2 0 0 0-2 2v3" />
-              <path d="M21 8V5a2 2 0 0 0-2-2h-3" />
-              <path d="M3 16v3a2 2 0 0 0 2 2h3" />
-              <path d="M16 21h3a2 2 0 0 0 2-2v-3" />
-            </svg>
-            <svg
-              class="icon icon-compress"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.8"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              aria-hidden="true"
-            >
-              <path d="M8 3v3a2 2 0 0 1-2 2H3" />
-              <path d="M21 8h-3a2 2 0 0 1-2-2V3" />
-              <path d="M3 16h3a2 2 0 0 1 2 2v3" />
-              <path d="M16 21v-3a2 2 0 0 1 2-2h3" />
+              <circle cx="12" cy="12" r="3" />
+              <path
+                d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"
+              />
             </svg>
           </button>
         </div>
       </header>
 
-      <!-- Main Game Stage -->
-      <main class="stage-wrapper" id="stageWrapper">
-        <div class="canvas-frame" id="canvasFrame">
-          <canvas
-            id="gameCanvas"
-            class="game-canvas"
-            aria-label="Bubble Burst game canvas"
-            tabindex="0"
-          >
-            Your browser does not support the HTML5 Canvas element.
-          </canvas>
+      <!-- Centered Landing Hero -->
+      <main class="landing-main">
+        <div class="landing-content">
+          <div class="landing-badge" aria-label="5-level progression">
+            <span class="badge-dot" aria-hidden="true"></span>
+            <span id="landingLevelSummary">5 Levels</span>
+          </div>
 
-          <!-- Minimal UI Overlay Layer (future menus / HUD overlays live here) -->
-          <div class="stage-overlay" id="stageOverlay">
-            <div class="hero-card">
-              <p class="hero-eyebrow">HTML5 Arcade Foundation</p>
-              <h1 class="hero-title">Bubble Burst</h1>
-              <p class="hero-subtitle">
-                Canvas initialized and ready for gameplay development.
-              </p>
-            </div>
+          <h1 class="landing-title">
+            <span class="title-primary">BUBBLE</span>
+            <span class="title-accent">BURST</span>
+          </h1>
+
+          <p class="landing-subtitle">Pop Smart. Beat the Sequence.</p>
+
+          <button type="button" class="play-button" id="playNowBtn">
+            <span class="play-button__shimmer" aria-hidden="true"></span>
+            <span class="play-button__ripple" aria-hidden="true"></span>
+            <span class="play-button__label">PLAY NOW</span>
+            <svg
+              class="play-button__icon"
+              viewBox="0 0 24 24"
+              fill="currentColor"
+              aria-hidden="true"
+            >
+              <path d="M8 5.14v13.72a1 1 0 0 0 1.5.86l11-6.86a1 1 0 0 0 0-1.72l-11-6.86A1 1 0 0 0 8 5.14Z" />
+            </svg>
+          </button>
+
+          <div class="instruction-card" role="note" aria-label="Game instructions">
+            <span class="instruction-label">How to Play</span>
+            <p class="instruction-text">
+              Pop the bubbles in the correct order to win!
+            </p>
           </div>
         </div>
       </main>
+    </section>
 
-      <!-- Compact Footer Meta Bar -->
-      <footer class="app-footer" role="contentinfo">
-        <span class="footer-meta" id="canvasMetrics">Canvas: -- &times; --</span>
-        <span class="footer-divider" aria-hidden="true"></span>
-        <span class="footer-meta">v0.1.0 &middot; Shell</span>
-      </footer>
+    <!-- ====================================================================
+         Game Screen (Hidden Until Player Starts)
+         ==================================================================== -->
+    <section
+      class="screen screen-game is-hidden"
+      id="gameScreen"
+      aria-label="Bubble Burst game screen"
+      aria-hidden="true"
+    >
+      <div class="app-shell">
+        <!-- Top Header / HUD Shell -->
+        <header class="app-header" role="banner">
+          <button
+            type="button"
+            class="brand brand-button"
+            id="backToLandingBtn"
+            title="Return to title screen"
+            aria-label="Return to title screen"
+          >
+            <span class="brand-mark" aria-hidden="true">
+              <svg viewBox="0 0 32 32" fill="none">
+                <defs>
+                  <linearGradient id="brand-grad" x1="0" y1="0" x2="32" y2="32">
+                    <stop offset="0%" stop-color="#22d3ee" />
+                    <stop offset="55%" stop-color="#a855f7" />
+                    <stop offset="100%" stop-color="#f472b6" />
+                  </linearGradient>
+                </defs>
+                <circle
+                  cx="16"
+                  cy="16"
+                  r="11.5"
+                  stroke="url(#brand-grad)"
+                  stroke-width="2.5"
+                />
+                <circle cx="12.2" cy="11.8" r="2.2" fill="#22d3ee" opacity="0.9" />
+              </svg>
+            </span>
+            <span class="brand-title">Bubble Burst</span>
+          </button>
+
+          <div class="header-controls" role="toolbar" aria-label="Game controls">
+            <span class="status-pill" id="statusPill" aria-live="polite">
+              <span class="status-dot" aria-hidden="true"></span>
+              <span id="statusText">Ready</span>
+            </span>
+
+            <button
+              type="button"
+              class="icon-button"
+              data-action="toggle-audio"
+              id="audioToggleBtn"
+              aria-label="Toggle sound"
+              aria-pressed="true"
+              title="Mute sound"
+            >
+              <svg
+                class="icon icon-sound-on"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.8"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M11 5 6 9H2v6h4l5 4V5Z" />
+                <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+                <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
+              </svg>
+              <svg
+                class="icon icon-sound-off"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.8"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M11 5 6 9H2v6h4l5 4V5Z" />
+                <path d="m22 9-6 6" />
+                <path d="m16 9 6 6" />
+              </svg>
+            </button>
+
+            <button
+              type="button"
+              class="icon-button"
+              data-action="open-settings"
+              id="gameSettingsBtn"
+              aria-label="Open settings"
+              aria-haspopup="dialog"
+              aria-expanded="false"
+              title="Settings"
+            >
+              <svg
+                class="icon"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.8"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <circle cx="12" cy="12" r="3" />
+                <path
+                  d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"
+                />
+              </svg>
+            </button>
+
+            <button
+              type="button"
+              class="icon-button"
+              id="fullscreenToggleBtn"
+              aria-label="Toggle fullscreen"
+              aria-pressed="false"
+              title="Enter fullscreen"
+            >
+              <svg
+                class="icon icon-expand"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.8"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M8 3H5a2 2 0 0 0-2 2v3" />
+                <path d="M21 8V5a2 2 0 0 0-2-2h-3" />
+                <path d="M3 16v3a2 2 0 0 0 2 2h3" />
+                <path d="M16 21h3a2 2 0 0 0 2-2v-3" />
+              </svg>
+              <svg
+                class="icon icon-compress"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.8"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M8 3v3a2 2 0 0 1-2 2H3" />
+                <path d="M21 8h-3a2 2 0 0 1-2-2V3" />
+                <path d="M3 16h3a2 2 0 0 1 2 2v3" />
+                <path d="M16 21v-3a2 2 0 0 1 2-2h3" />
+              </svg>
+            </button>
+          </div>
+        </header>
+
+        <!-- Main Game Stage -->
+        <main class="stage-wrapper" id="stageWrapper">
+          <div class="canvas-frame" id="canvasFrame">
+            <canvas
+              id="gameCanvas"
+              class="game-canvas"
+              aria-label="Bubble Burst game canvas"
+              tabindex="0"
+              hidden
+            >
+              Your browser does not support the HTML5 Canvas element.
+            </canvas>
+
+            <!-- Minimal UI Overlay Layer (future menus / HUD overlays live here) -->
+            <div class="stage-overlay" id="stageOverlay">
+              <div class="hero-card">
+                <p class="hero-eyebrow" id="stageEyebrow">Level 1 of 5</p>
+                <h2 class="hero-title">Bubble Burst</h2>
+                <p class="hero-subtitle">
+                  Canvas ready. Gameplay begins in the next phase.
+                </p>
+              </div>
+            </div>
+          </div>
+        </main>
+
+        <!-- Compact Footer Meta Bar -->
+        <footer class="app-footer" role="contentinfo">
+          <span class="footer-meta" id="canvasMetrics">Canvas: -- &times; --</span>
+          <span class="footer-divider" aria-hidden="true"></span>
+          <span class="footer-meta" id="footerLevelInfo">v0.2.0 &middot; 5 Levels</span>
+        </footer>
+      </div>
+    </section>
+
+    <!-- ====================================================================
+         Minimal Settings Modal
+         ==================================================================== -->
+    <div
+      class="modal-backdrop is-hidden"
+      id="settingsModal"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="settingsTitle"
+      aria-hidden="true"
+    >
+      <div class="settings-card">
+        <div class="settings-header">
+          <h2 class="settings-title" id="settingsTitle">Settings</h2>
+          <button
+            type="button"
+            class="icon-button"
+            id="settingsCloseBtn"
+            aria-label="Close settings"
+            title="Close"
+          >
+            <svg
+              class="icon"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M18 6 6 18" />
+              <path d="m6 6 12 12" />
+            </svg>
+          </button>
+        </div>
+
+        <div class="settings-body">
+          <div class="setting-row">
+            <div class="setting-info">
+              <span class="setting-name" id="soundSettingLabel">Sound</span>
+              <span class="setting-desc">Toggle game audio feedback</span>
+            </div>
+            <button
+              type="button"
+              class="toggle-switch"
+              id="settingsSoundSwitch"
+              role="switch"
+              aria-checked="true"
+              aria-labelledby="soundSettingLabel"
+            >
+              <span class="toggle-thumb" aria-hidden="true"></span>
+            </button>
+          </div>
+
+          <div class="setting-row">
+            <div class="setting-info">
+              <span class="setting-name" id="motionSettingLabel">Floating Bubbles</span>
+              <span class="setting-desc">Animate decorative background bubbles</span>
+            </div>
+            <button
+              type="button"
+              class="toggle-switch"
+              id="settingsMotionSwitch"
+              role="switch"
+              aria-checked="true"
+              aria-labelledby="motionSettingLabel"
+            >
+              <span class="toggle-thumb" aria-hidden="true"></span>
+            </button>
+          </div>
+        </div>
+
+        <div class="settings-footer">
+          <span class="settings-note" id="settingsMeta">Ready for 5 levels</span>
+          <button type="button" class="ghost-button" id="settingsDoneBtn">
+            Done
+          </button>
+        </div>
+      </div>
     </div>
   </body>
 </html>

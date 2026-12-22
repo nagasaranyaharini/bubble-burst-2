@@ -1,34 +1,37 @@
 /* ==========================================================================
-   Bubble Burst — Base Theme & Responsive Layout
-   Dark Navy Palette with Cyan & Purple Accents
+   Bubble Burst — Base Theme, Landing Screen & Responsive Layout
+   Dark Navy Palette with Cyan, Purple & Soft Pink Accents
    ========================================================================== */
 
 :root {
   /* Core Surfaces */
-  --bg-deep: #040812;
+  --bg-deep: #040814;
   --bg-navy: #060b18;
   --bg-surface: #0b1326;
   --bg-elevated: rgba(14, 23, 46, 0.72);
+  --bg-glass: rgba(10, 17, 36, 0.62);
 
   /* Accent Colors */
   --accent-cyan: #22d3ee;
   --accent-cyan-soft: rgba(34, 211, 238, 0.16);
   --accent-purple: #a855f7;
   --accent-purple-soft: rgba(168, 85, 247, 0.18);
+  --accent-pink: #f472b6;
+  --accent-pink-soft: rgba(244, 114, 182, 0.16);
 
   /* Text */
   --text-primary: #eef4ff;
-  --text-secondary: #9aa9c7;
-  --text-muted: #667594;
+  --text-secondary: #a2b2cf;
+  --text-muted: #6f80a3;
 
   /* Borders & Effects */
-  --border-subtle: rgba(148, 163, 184, 0.14);
-  --border-glow: rgba(34, 211, 238, 0.28);
+  --border-subtle: rgba(148, 163, 184, 0.16);
+  --border-glow: rgba(34, 211, 238, 0.34);
   --shadow-stage:
     0 24px 64px rgba(2, 6, 18, 0.72),
     0 0 0 1px rgba(148, 163, 184, 0.1),
-    0 0 48px rgba(34, 211, 238, 0.06),
-    0 0 64px rgba(168, 85, 247, 0.07);
+    0 0 48px rgba(34, 211, 238, 0.07),
+    0 0 64px rgba(168, 85, 247, 0.08);
 
   /* Typography */
   --font-sans:
@@ -47,6 +50,9 @@
   --space-md: 1rem;
   --space-lg: 1.5rem;
   --shell-max-width: 1180px;
+
+  /* Screen Transition Timing */
+  --transition-screen: 420ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 /* --------------------------------------------------------------------------
@@ -75,18 +81,24 @@ body {
 }
 
 body {
+  position: relative;
   background-image:
     radial-gradient(
-      900px 600px at 14% 8%,
-      rgba(34, 211, 238, 0.1),
+      950px 640px at 12% 10%,
+      rgba(34, 211, 238, 0.14),
+      transparent 58%
+    ),
+    radial-gradient(
+      900px 640px at 88% 18%,
+      rgba(168, 85, 247, 0.15),
       transparent 60%
     ),
     radial-gradient(
-      850px 600px at 88% 92%,
-      rgba(168, 85, 247, 0.12),
+      820px 560px at 56% 96%,
+      rgba(244, 114, 182, 0.12),
       transparent 62%
     ),
-    linear-gradient(180deg, #070d1d 0%, var(--bg-deep) 100%);
+    linear-gradient(160deg, #081229 0%, #050a19 52%, #030712 100%);
 }
 
 button {
@@ -95,21 +107,619 @@ button {
   background: none;
   border: none;
   cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
 }
 
 :focus-visible {
   outline: 2px solid var(--accent-cyan);
-  outline-offset: 2px;
+  outline-offset: 3px;
 }
 
 /* --------------------------------------------------------------------------
-   2. Application Shell
+   2. Screen Container & Fade/Scale Transitions
+   -------------------------------------------------------------------------- */
+
+.screen {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+  opacity: 1;
+  transform: scale(1);
+  visibility: visible;
+  transition:
+    opacity var(--transition-screen),
+    transform var(--transition-screen),
+    visibility var(--transition-screen);
+  will-change: opacity, transform;
+}
+
+.screen.is-hidden {
+  opacity: 0;
+  transform: scale(0.965);
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.screen-landing.is-hidden {
+  transform: scale(1.03);
+}
+
+/* --------------------------------------------------------------------------
+   3. Landing Screen & Decorative Floating Bubbles
+   -------------------------------------------------------------------------- */
+
+.screen-landing {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background:
+    radial-gradient(
+      680px 460px at 50% 42%,
+      rgba(168, 85, 247, 0.11),
+      transparent 65%
+    ),
+    radial-gradient(
+      520px 380px at 20% 82%,
+      rgba(34, 211, 238, 0.11),
+      transparent 62%
+    ),
+    radial-gradient(
+      540px 380px at 84% 76%,
+      rgba(244, 114, 182, 0.1),
+      transparent 62%
+    );
+}
+
+.ambient-bubbles {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.bubble {
+  position: absolute;
+  border-radius: 50%;
+  opacity: 0.72;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow:
+    inset 0 0 22px rgba(255, 255, 255, 0.08),
+    0 0 28px rgba(34, 211, 238, 0.08);
+  animation: floatBubble var(--dur, 18s) ease-in-out var(--delay, 0s) infinite;
+  will-change: transform, opacity;
+}
+
+/* Specular glossy highlight */
+.bubble::before {
+  content: '';
+  position: absolute;
+  top: 16%;
+  left: 19%;
+  width: 30%;
+  height: 22%;
+  border-radius: 50%;
+  background: radial-gradient(
+    ellipse at center,
+    rgba(255, 255, 255, 0.72) 0%,
+    rgba(255, 255, 255, 0) 75%
+  );
+  transform: rotate(-28deg);
+}
+
+/* Subtle bottom inner rim reflection */
+.bubble::after {
+  content: '';
+  position: absolute;
+  right: 14%;
+  bottom: 14%;
+  width: 34%;
+  height: 20%;
+  border-radius: 50%;
+  background: radial-gradient(
+    ellipse at center,
+    rgba(244, 114, 182, 0.32) 0%,
+    transparent 76%
+  );
+  transform: rotate(-20deg);
+}
+
+.bubble--1 {
+  width: 112px;
+  height: 112px;
+  left: 6%;
+  top: 18%;
+  background: radial-gradient(circle at 30% 30%, rgba(34, 211, 238, 0.32), rgba(34, 211, 238, 0.04) 68%, transparent);
+  --dur: 16s;
+  --delay: -2s;
+  --dx: 16px;
+  --dy: -34px;
+}
+
+.bubble--2 {
+  width: 68px;
+  height: 68px;
+  left: 16%;
+  top: 66%;
+  background: radial-gradient(circle at 30% 30%, rgba(168, 85, 247, 0.34), rgba(168, 85, 247, 0.05) 68%, transparent);
+  --dur: 13s;
+  --delay: -5s;
+  --dx: -14px;
+  --dy: -28px;
+}
+
+.bubble--3 {
+  width: 146px;
+  height: 146px;
+  right: 7%;
+  top: 14%;
+  background: radial-gradient(circle at 30% 30%, rgba(244, 114, 182, 0.28), rgba(168, 85, 247, 0.05) 68%, transparent);
+  filter: blur(0.4px);
+  --dur: 21s;
+  --delay: -7s;
+  --dx: -18px;
+  --dy: 30px;
+}
+
+.bubble--4 {
+  width: 54px;
+  height: 54px;
+  right: 20%;
+  top: 56%;
+  background: radial-gradient(circle at 30% 30%, rgba(34, 211, 238, 0.36), rgba(34, 211, 238, 0.04) 70%, transparent);
+  --dur: 12s;
+  --delay: -1s;
+  --dx: 12px;
+  --dy: -24px;
+}
+
+.bubble--5 {
+  width: 88px;
+  height: 88px;
+  left: 34%;
+  top: 12%;
+  background: radial-gradient(circle at 30% 30%, rgba(168, 85, 247, 0.28), rgba(34, 211, 238, 0.04) 72%, transparent);
+  filter: blur(0.8px);
+  opacity: 0.56;
+  --dur: 19s;
+  --delay: -10s;
+  --dx: 20px;
+  --dy: 22px;
+}
+
+.bubble--6 {
+  width: 42px;
+  height: 42px;
+  left: 27%;
+  bottom: 16%;
+  background: radial-gradient(circle at 30% 30%, rgba(244, 114, 182, 0.42), rgba(244, 114, 182, 0.04) 70%, transparent);
+  --dur: 11s;
+  --delay: -4s;
+  --dx: 10px;
+  --dy: -26px;
+}
+
+.bubble--7 {
+  width: 96px;
+  height: 96px;
+  right: 11%;
+  bottom: 12%;
+  background: radial-gradient(circle at 30% 30%, rgba(34, 211, 238, 0.3), rgba(168, 85, 247, 0.06) 72%, transparent);
+  --dur: 17s;
+  --delay: -8s;
+  --dx: -16px;
+  --dy: -30px;
+}
+
+.bubble--8 {
+  width: 34px;
+  height: 34px;
+  right: 32%;
+  top: 22%;
+  background: radial-gradient(circle at 30% 30%, rgba(34, 211, 238, 0.46), rgba(34, 211, 238, 0.04) 72%, transparent);
+  --dur: 14s;
+  --delay: -6s;
+  --dx: -12px;
+  --dy: 18px;
+}
+
+.bubble--9 {
+  width: 60px;
+  height: 60px;
+  left: 9%;
+  bottom: 8%;
+  background: radial-gradient(circle at 30% 30%, rgba(244, 114, 182, 0.3), rgba(244, 114, 182, 0.04) 72%, transparent);
+  filter: blur(0.6px);
+  --dur: 15s;
+  --delay: -3s;
+  --dx: 18px;
+  --dy: -20px;
+}
+
+.bubble--10 {
+  width: 74px;
+  height: 74px;
+  right: 28%;
+  bottom: 6%;
+  background: radial-gradient(circle at 30% 30%, rgba(168, 85, 247, 0.28), rgba(244, 114, 182, 0.04) 72%, transparent);
+  filter: blur(1px);
+  opacity: 0.52;
+  --dur: 20s;
+  --delay: -11s;
+  --dx: 14px;
+  --dy: -24px;
+}
+
+.bubble--11 {
+  width: 28px;
+  height: 28px;
+  left: 48%;
+  top: 8%;
+  background: radial-gradient(circle at 30% 30%, rgba(244, 114, 182, 0.44), rgba(168, 85, 247, 0.06) 72%, transparent);
+  --dur: 12.5s;
+  --delay: -9s;
+  --dx: -8px;
+  --dy: 20px;
+}
+
+@keyframes floatBubble {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 0.62;
+  }
+  50% {
+    transform: translate3d(var(--dx, 14px), var(--dy, -26px), 0) scale(1.06);
+    opacity: 0.88;
+  }
+}
+
+/* Landing Header */
+.landing-header {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  max-width: var(--shell-max-width);
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding:
+    max(1rem, env(safe-area-inset-top))
+    max(1.25rem, env(safe-area-inset-right))
+    0.5rem
+    max(1.25rem, env(safe-area-inset-left));
+  flex-shrink: 0;
+}
+
+.landing-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  user-select: none;
+  opacity: 0.85;
+}
+
+.landing-brand-text {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+
+/* Landing Main Hero */
+.landing-main {
+  position: relative;
+  z-index: 1;
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding:
+    1rem
+    max(1.25rem, env(safe-area-inset-right))
+    max(1.75rem, env(safe-area-inset-bottom))
+    max(1.25rem, env(safe-area-inset-left));
+  overflow-y: auto;
+}
+
+.landing-content {
+  width: 100%;
+  max-width: 680px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: clamp(1rem, 2.8vh, 1.55rem);
+  animation: heroEnter 680ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes heroEnter {
+  from {
+    opacity: 0;
+    transform: translateY(18px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.landing-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.42rem 0.95rem;
+  border-radius: 999px;
+  background: var(--bg-glass);
+  border: 1px solid rgba(148, 163, 184, 0.18);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+  box-shadow: 0 8px 24px rgba(2, 6, 18, 0.28);
+}
+
+.badge-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--accent-cyan), var(--accent-pink));
+  box-shadow: 0 0 10px var(--accent-cyan);
+}
+
+.landing-title {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  column-gap: 0.28em;
+  row-gap: 0.04em;
+  font-size: clamp(2.85rem, 9.2vw, 5.8rem);
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  line-height: 0.98;
+  user-select: none;
+  filter: drop-shadow(0 14px 34px rgba(2, 6, 18, 0.55));
+}
+
+.title-primary {
+  background: linear-gradient(180deg, #ffffff 10%, #d8e9ff 58%, var(--accent-cyan) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.title-accent {
+  background: linear-gradient(115deg, var(--accent-cyan) 0%, var(--accent-purple) 52%, var(--accent-pink) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 0 28px rgba(168, 85, 247, 0.28));
+}
+
+.landing-subtitle {
+  font-size: clamp(1rem, 2.5vw, 1.32rem);
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  color: var(--text-secondary);
+  max-width: 34ch;
+}
+
+/* Primary PLAY NOW CTA */
+.play-button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.72rem;
+  min-width: min(270px, 100%);
+  min-height: 62px;
+  padding: 0 2.5rem;
+  margin-top: 0.35rem;
+  border-radius: 999px;
+  background: linear-gradient(115deg, #06b6d4 0%, #8b5cf6 52%, #ec4899 100%);
+  background-size: 180% 180%;
+  background-position: 0% 50%;
+  color: #ffffff;
+  font-size: 1.05rem;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  overflow: hidden;
+  box-shadow:
+    0 12px 32px rgba(139, 92, 246, 0.36),
+    0 0 28px rgba(34, 211, 238, 0.26),
+    0 0 0 1px rgba(255, 255, 255, 0.22) inset;
+  transition:
+    transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 240ms ease,
+    background-position 420ms ease;
+}
+
+.play-button__shimmer {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    115deg,
+    transparent 24%,
+    rgba(255, 255, 255, 0.34) 48%,
+    transparent 72%
+  );
+  transform: translateX(-120%);
+  transition: transform 620ms cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+
+.play-button__ripple {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  border: 2px solid rgba(255, 255, 255, 0.65);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.play-button.is-clicked .play-button__ripple {
+  animation: buttonRipple 460ms ease-out forwards;
+}
+
+@keyframes buttonRipple {
+  0% {
+    opacity: 0.7;
+    transform: scale(0.96);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.14);
+  }
+}
+
+.play-button__label,
+.play-button__icon {
+  position: relative;
+  z-index: 1;
+}
+
+.play-button__icon {
+  width: 19px;
+  height: 19px;
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.play-button:hover {
+  transform: translateY(-3px) scale(1.025);
+  background-position: 100% 50%;
+  box-shadow:
+    0 18px 42px rgba(139, 92, 246, 0.48),
+    0 0 38px rgba(34, 211, 238, 0.36),
+    0 0 28px rgba(244, 114, 182, 0.28),
+    0 0 0 1px rgba(255, 255, 255, 0.32) inset;
+}
+
+.play-button:hover .play-button__shimmer {
+  transform: translateX(120%);
+}
+
+.play-button:hover .play-button__icon {
+  transform: translateX(3px);
+}
+
+.play-button:active {
+  transform: translateY(0) scale(0.965);
+  box-shadow:
+    0 8px 20px rgba(139, 92, 246, 0.34),
+    0 0 18px rgba(34, 211, 238, 0.22),
+    0 0 0 1px rgba(255, 255, 255, 0.26) inset;
+}
+
+/* Instruction Section */
+.instruction-card {
+  width: 100%;
+  max-width: 460px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
+  margin-top: 0.55rem;
+  padding: 0.95rem 1.35rem;
+  border-radius: var(--radius-md);
+  background: var(--bg-glass);
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: 0 12px 32px rgba(2, 6, 18, 0.32);
+}
+
+.instruction-label {
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--accent-cyan);
+}
+
+.instruction-text {
+  font-size: clamp(0.88rem, 2vw, 0.96rem);
+  color: var(--text-secondary);
+  line-height: 1.45;
+}
+
+/* --------------------------------------------------------------------------
+   4. Shared Utility Buttons & Header Controls
+   -------------------------------------------------------------------------- */
+
+.header-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.icon-button {
+  width: 36px;
+  height: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-sm);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  transition:
+    color 160ms ease,
+    border-color 160ms ease,
+    background-color 160ms ease,
+    box-shadow 160ms ease,
+    transform 120ms ease;
+}
+
+.icon-button:hover {
+  color: var(--text-primary);
+  border-color: var(--border-glow);
+  background: rgba(18, 30, 58, 0.9);
+  box-shadow: 0 0 16px rgba(34, 211, 238, 0.16);
+}
+
+.icon-button:active {
+  transform: scale(0.94);
+}
+
+.icon-button[hidden] {
+  display: none;
+}
+
+.icon-button .icon {
+  width: 17px;
+  height: 17px;
+}
+
+/* Toggleable icon states */
+.icon-button[aria-pressed='true'] .icon-sound-off,
+.icon-button[aria-pressed='false'] .icon-sound-on,
+.icon-button[aria-pressed='true'] .icon-expand,
+.icon-button[aria-pressed='false'] .icon-compress {
+  display: none;
+}
+
+.icon-button[data-action='toggle-audio'][aria-pressed='false'] {
+  color: var(--text-muted);
+  border-color: rgba(148, 163, 184, 0.12);
+}
+
+/* --------------------------------------------------------------------------
+   5. Game Screen Application Shell (Phase 01 Foundation)
    -------------------------------------------------------------------------- */
 
 .app-shell {
   width: 100%;
-  height: 100vh;
-  height: 100dvh;
+  height: 100%;
   max-width: var(--shell-max-width);
   margin: 0 auto;
   display: flex;
@@ -122,17 +732,13 @@ button {
     max(var(--space-md), env(safe-area-inset-left));
 }
 
-/* --------------------------------------------------------------------------
-   3. Header / Top Utility Bar
-   -------------------------------------------------------------------------- */
-
 .app-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-md);
   min-height: 44px;
-  padding: 0.25rem 0.25rem;
+  padding: 0.25rem;
   flex-shrink: 0;
 }
 
@@ -143,6 +749,20 @@ button {
   user-select: none;
 }
 
+.brand-button {
+  padding: 0.25rem 0.45rem 0.25rem 0.2rem;
+  border-radius: var(--radius-sm);
+  transition: background-color 160ms ease, transform 120ms ease;
+}
+
+.brand-button:hover {
+  background: rgba(148, 163, 184, 0.08);
+}
+
+.brand-button:active {
+  transform: scale(0.97);
+}
+
 .brand-mark {
   width: 28px;
   height: 28px;
@@ -150,6 +770,11 @@ button {
   align-items: center;
   justify-content: center;
   filter: drop-shadow(0 0 10px rgba(34, 211, 238, 0.35));
+}
+
+.brand-mark--sm {
+  width: 24px;
+  height: 24px;
 }
 
 .brand-mark svg {
@@ -162,23 +787,22 @@ button {
   font-weight: 700;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  background: linear-gradient(95deg, var(--text-primary) 15%, var(--accent-cyan) 70%, var(--accent-purple) 100%);
+  background: linear-gradient(
+    95deg,
+    var(--text-primary) 12%,
+    var(--accent-cyan) 62%,
+    var(--accent-pink) 100%
+  );
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-}
-
-.header-controls {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
 }
 
 .status-pill {
   display: inline-flex;
   align-items: center;
   gap: 0.45rem;
-  height: 34px;
+  height: 36px;
   padding: 0 0.85rem;
   border-radius: 999px;
   background: var(--bg-elevated);
@@ -201,60 +825,7 @@ button {
   box-shadow: 0 0 10px var(--accent-cyan);
 }
 
-.icon-button {
-  width: 34px;
-  height: 34px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: var(--radius-sm);
-  background: var(--bg-elevated);
-  border: 1px solid var(--border-subtle);
-  color: var(--text-secondary);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  transition:
-    color 160ms ease,
-    border-color 160ms ease,
-    background-color 160ms ease,
-    transform 120ms ease;
-}
-
-.icon-button:hover {
-  color: var(--text-primary);
-  border-color: var(--border-glow);
-  background: rgba(18, 30, 58, 0.88);
-}
-
-.icon-button:active {
-  transform: scale(0.95);
-}
-
-.icon-button[hidden] {
-  display: none;
-}
-
-.icon-button .icon {
-  width: 17px;
-  height: 17px;
-}
-
-/* Toggleable icon states */
-.icon-button[aria-pressed='true'] .icon-sound-off,
-.icon-button[aria-pressed='false'] .icon-sound-on,
-.icon-button[aria-pressed='true'] .icon-expand,
-.icon-button[aria-pressed='false'] .icon-compress {
-  display: none;
-}
-
-.icon-button[aria-pressed='false']#audioToggleBtn {
-  color: var(--text-muted);
-}
-
-/* --------------------------------------------------------------------------
-   4. Game Stage & Canvas Container
-   -------------------------------------------------------------------------- */
-
+/* Game Stage & Canvas Container */
 .stage-wrapper {
   flex: 1 1 auto;
   min-height: 0;
@@ -275,7 +846,6 @@ button {
   isolation: isolate;
 }
 
-/* Gradient hairline border */
 .canvas-frame::before {
   content: '';
   position: absolute;
@@ -285,8 +855,8 @@ button {
   background: linear-gradient(
     140deg,
     rgba(34, 211, 238, 0.42),
-    rgba(148, 163, 184, 0.1) 45%,
-    rgba(168, 85, 247, 0.42)
+    rgba(168, 85, 247, 0.24) 50%,
+    rgba(244, 114, 182, 0.36)
   );
   -webkit-mask:
     linear-gradient(#000 0 0) content-box,
@@ -310,10 +880,11 @@ button {
   cursor: default;
 }
 
-/* --------------------------------------------------------------------------
-   5. Minimal Stage Overlay
-   -------------------------------------------------------------------------- */
+.game-canvas[hidden] {
+  display: none;
+}
 
+/* Minimal Stage Overlay */
 .stage-overlay {
   position: absolute;
   inset: 0;
@@ -352,7 +923,13 @@ button {
   letter-spacing: 0.04em;
   line-height: 1.08;
   margin-bottom: 0.7rem;
-  background: linear-gradient(120deg, #f8fbff 10%, var(--accent-cyan) 55%, var(--accent-purple) 100%);
+  background: linear-gradient(
+    120deg,
+    #f8fbff 10%,
+    var(--accent-cyan) 50%,
+    var(--accent-purple) 78%,
+    var(--accent-pink) 100%
+  );
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
@@ -364,10 +941,7 @@ button {
   line-height: 1.5;
 }
 
-/* --------------------------------------------------------------------------
-   6. Footer Meta Bar
-   -------------------------------------------------------------------------- */
-
+/* Footer Meta Bar */
 .app-footer {
   display: flex;
   align-items: center;
@@ -390,8 +964,190 @@ button {
 }
 
 /* --------------------------------------------------------------------------
-   7. Responsive Adjustments
+   6. Minimal Settings Modal
    -------------------------------------------------------------------------- */
+
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.25rem;
+  background: rgba(2, 6, 18, 0.66);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  opacity: 1;
+  visibility: visible;
+  transition:
+    opacity 220ms ease,
+    visibility 220ms ease;
+}
+
+.modal-backdrop.is-hidden {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.settings-card {
+  width: 100%;
+  max-width: 390px;
+  padding: 1.4rem;
+  border-radius: var(--radius-lg);
+  background: rgba(10, 17, 36, 0.92);
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  box-shadow:
+    0 24px 64px rgba(0, 0, 0, 0.65),
+    0 0 36px rgba(168, 85, 247, 0.12);
+  transform: translateY(0) scale(1);
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.modal-backdrop.is-hidden .settings-card {
+  transform: translateY(10px) scale(0.96);
+}
+
+.settings-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 1.1rem;
+}
+
+.settings-title {
+  font-size: 1.05rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-primary);
+}
+
+.settings-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.85rem 0.95rem;
+  border-radius: var(--radius-md);
+  background: rgba(15, 25, 50, 0.68);
+  border: 1px solid rgba(148, 163, 184, 0.12);
+}
+
+.setting-info {
+  display: flex;
+  flex-direction: column;
+  gap: 0.18rem;
+}
+
+.setting-name {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.setting-desc {
+  font-size: 0.76rem;
+  color: var(--text-muted);
+}
+
+.toggle-switch {
+  position: relative;
+  width: 48px;
+  height: 28px;
+  flex-shrink: 0;
+  border-radius: 999px;
+  background: rgba(100, 116, 139, 0.36);
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  transition: background 200ms ease, border-color 200ms ease, box-shadow 200ms ease;
+}
+
+.toggle-switch[aria-checked='true'] {
+  background: linear-gradient(120deg, var(--accent-cyan), var(--accent-purple));
+  border-color: rgba(255, 255, 255, 0.24);
+  box-shadow: 0 0 14px rgba(34, 211, 238, 0.3);
+}
+
+.toggle-thumb {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.toggle-switch[aria-checked='true'] .toggle-thumb {
+  transform: translateX(20px);
+}
+
+.settings-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 1.25rem;
+  padding-top: 0.95rem;
+  border-top: 1px solid rgba(148, 163, 184, 0.12);
+}
+
+.settings-note {
+  font-size: 0.74rem;
+  color: var(--text-muted);
+}
+
+.ghost-button {
+  padding: 0.5rem 1.15rem;
+  border-radius: 999px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  background: rgba(34, 211, 238, 0.14);
+  border: 1px solid rgba(34, 211, 238, 0.34);
+  transition: background-color 160ms ease, border-color 160ms ease, transform 120ms ease;
+}
+
+.ghost-button:hover {
+  background: rgba(34, 211, 238, 0.24);
+  border-color: rgba(34, 211, 238, 0.58);
+}
+
+.ghost-button:active {
+  transform: scale(0.96);
+}
+
+/* --------------------------------------------------------------------------
+   7. Motion Control & Responsive Breakpoints
+   -------------------------------------------------------------------------- */
+
+body.reduce-motion .bubble {
+  animation-play-state: paused;
+}
+
+@media (max-width: 768px) {
+  .landing-title {
+    font-size: clamp(2.55rem, 11vw, 4.4rem);
+  }
+
+  .bubble--3 {
+    width: 110px;
+    height: 110px;
+  }
+
+  .bubble--1 {
+    width: 84px;
+    height: 84px;
+  }
+}
 
 @media (max-width: 640px) {
   .app-shell {
@@ -415,8 +1171,8 @@ button {
   }
 
   .icon-button {
-    width: 32px;
-    height: 32px;
+    width: 34px;
+    height: 34px;
   }
 
   .canvas-frame {
@@ -426,17 +1182,65 @@ button {
   .hero-card {
     padding: 1.35rem 1.25rem;
   }
+
+  .play-button {
+    min-height: 58px;
+    min-width: 240px;
+    font-size: 0.98rem;
+  }
+
+  .instruction-card {
+    padding: 0.85rem 1.05rem;
+  }
+
+  .bubble--5,
+  .bubble--8,
+  .bubble--10 {
+    opacity: 0.35;
+  }
 }
 
 @media (max-width: 400px) {
   .status-pill {
     display: none;
   }
+
+  .landing-brand-text {
+    display: none;
+  }
+
+  .play-button {
+    width: 100%;
+    min-width: 0;
+  }
 }
 
-@media (max-height: 500px) and (orientation: landscape) {
-  .app-shell {
-    gap: 0.35rem;
+@media (max-height: 540px) and (orientation: landscape) {
+  .landing-header {
+    padding-top: max(0.55rem, env(safe-area-inset-top));
+  }
+
+  .landing-main {
+    padding-top: 0.4rem;
+    padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+  }
+
+  .landing-content {
+    gap: 0.65rem;
+  }
+
+  .landing-title {
+    font-size: clamp(2.1rem, 8vh, 3.2rem);
+  }
+
+  .play-button {
+    min-height: 48px;
+    margin-top: 0.15rem;
+  }
+
+  .instruction-card {
+    padding: 0.6rem 1rem;
+    margin-top: 0.15rem;
   }
 
   .app-footer {
@@ -449,6 +1253,14 @@ button {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .bubble {
+    animation: none;
+  }
+
+  .landing-content {
+    animation: none;
+  }
+
   *,
   *::before,
   *::after {
