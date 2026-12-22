@@ -402,11 +402,27 @@
               Your browser does not support the HTML5 Canvas element.
             </canvas>
 
-            <!-- Non-blocking Scene Overlay Layer (future in-canvas prompts live here) -->
+            <!-- Non-blocking Scene Overlay Layer -->
             <div class="stage-overlay" id="stageOverlay">
-              <div class="scene-hint" id="sceneHint">
+              <div class="scene-hint" id="sceneHint" aria-live="polite">
                 <span class="scene-hint-dot" aria-hidden="true"></span>
-                <span id="stageEyebrow">Level 1 of 5 &middot; Scene Ready</span>
+                <span id="stageEyebrow">Pop bubble 1 next</span>
+              </div>
+
+              <!-- Level Completion Banner (Phase 09 sequence complete state) -->
+              <div
+                class="level-complete-banner is-hidden"
+                id="levelCompleteBanner"
+                role="status"
+                aria-live="polite"
+                aria-hidden="true"
+              >
+                <p class="complete-eyebrow" id="completeEyebrow">Sequence Complete</p>
+                <h2 class="complete-title" id="completeTitle">Level 1 Complete!</h2>
+                <p class="complete-subtitle">All 5 bubbles popped in the right order.</p>
+                <button type="button" class="play-button play-button--compact" id="replaySequenceBtn">
+                  <span class="play-button__label">Play Again</span>
+                </button>
               </div>
             </div>
           </div>
@@ -416,7 +432,7 @@
         <footer class="app-footer" role="contentinfo">
           <span class="footer-meta" id="canvasMetrics">Canvas: -- &times; --</span>
           <span class="footer-divider" aria-hidden="true"></span>
-          <span class="footer-meta" id="footerLevelInfo">v0.8.0 &middot; 5 Levels</span>
+          <span class="footer-meta" id="footerLevelInfo">v0.9.0 &middot; 5 Levels</span>
         </footer>
       </div>
     </section>

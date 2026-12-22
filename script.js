@@ -53,12 +53,16 @@
     motionEnabled: true,
     screen: 'landing',
     settingsOpen: false,
-    // Ready for Phase 04 gameplay & 5-level progression
+    // Phase 09 sequence state (prepared for 5 levels)
     score: 0,
     currentLevel: 1,
     lives: CONFIG.initialLives,
     maxLives: CONFIG.initialLives,
-    nextBubble: null,
+    sequence: [1, 2, 3, 4, 5],
+    sequenceIndex: 0,
+    isLevelComplete: false,
+    isTransitioning: false,
+    nextBubble: 1,
     viewport: {
       width: 0,
       height: 0,
@@ -156,6 +160,10 @@
     hudLevel: null,
     hudLives: null,
     hudNextBubble: null,
+    sceneHint: null,
+    levelCompleteBanner: null,
+    completeTitle: null,
+    replaySequenceBtn: null,
     stageEyebrow: null,
     footerLevelInfo: null,
     frame: null,
@@ -265,12 +273,42 @@
       );
     }
 
-    if (dom.stageEyebrow) {
-      dom.stageEyebrow.textContent = `Level ${state.currentLevel} of ${CONFIG.totalLevels} · Tap or Click a Bubble`;
+    if (dom.hudNextBubble) {
+      const nextNum = state.isLevelComplete
+        ? null
+        : state.sequence[state.sequenceIndex] ?? null;
+
+      if (nextNum === null) {
+        dom.hudNextBubble.textContent = '✓';
+        dom.hudNextBubble.classList.add('is-complete');
+        dom.hudNextBubble.setAttribute('aria-label', 'Sequence complete');
+      } else {
+        const palette = BUBBLE_PALETTE[(nextNum - 1) % BUBBLE_PALETTE.length];
+        dom.hudNextBubble.textContent = String(nextNum);
+        dom.hudNextBubble.classList.remove('is-complete');
+        dom.hudNextBubble.style.background = `radial-gradient(circle at 32% 30%, ${palette.highlight} 0%, ${palette.core} 42%, ${palette.deep} 100%)`;
+        dom.hudNextBubble.style.boxShadow = `0 0 12px ${palette.glow}`;
+        dom.hudNextBubble.setAttribute('aria-label', `Next bubble to pop: ${nextNum}`);
+      }
     }
 
     if (dom.footerLevelInfo) {
-      dom.footerLevelInfo.textContent = `v0.8.0 · ${CONFIG.totalLevels} Levels`;
+      dom.footerLevelInfo.textContent = `v0.9.0 · ${CONFIG.totalLevels} Levels`;
+    }
+  }
+
+  function setSceneHint(message, tone = 'neutral') {
+    if (dom.stageEyebrow) {
+      dom.stageEyebrow.textContent = message;
+    }
+    if (!dom.sceneHint) return;
+    dom.sceneHint.classList.remove('is-success', 'is-warning');
+    if (tone === 'success') {
+      dom.sceneHint.classList.add('is-success');
+    } else if (tone === 'warning') {
+      // Force reflow so rapid wrong taps replay the shake animation
+      void dom.sceneHint.offsetWidth;
+      dom.sceneHint.classList.add('is-warning');
     }
   }
 
@@ -901,12 +939,13 @@
       this.floatPhase = Math.random() * Math.PI * 2;
       this.floatSpeed = 1.4 + Math.random() * 1.1;
 
-      // Prepared gameplay properties (Phase 07 adds hover & selection feedback)
+      // Prepared gameplay properties (Phase 09 adds wrong-tap shake feedback)
       this.scale = 1;
       this.opacity = 1;
       this.isHovered = false;
       this.isSelected = false;
-      this.selectPulse = 0; // Decays 1 -> 0 for smooth click/touch feedback
+      this.selectPulse = 0; // Decays 1 -> 0 for positive feedback
+      this.warningTimer = 0; // Decays 1 -> 0 for wrong-order shake/flash
       this.isPopped = false;
       this.isActive = true;
     }
@@ -934,6 +973,10 @@
 
       if (this.selectPulse > 0) {
         this.selectPulse = Math.max(0, this.selectPulse - dt * 2.8);
+      }
+
+      if (this.warningTimer > 0) {
+        this.warningTimer = Math.max(0, this.warningTimer - dt * 2.6);
       }
 
       // Subtle breathing scale + hover/selection feedback boost
@@ -1001,7 +1044,11 @@
 
       ctx.save();
       ctx.globalAlpha = this.opacity;
-      ctx.translate(this.x, this.y);
+      const shakeX =
+        this.warningTimer > 0
+          ? Math.sin(this.warningTimer * Math.PI * 6) * 7 * this.warningTimer
+          : 0;
+      ctx.translate(this.x + shakeX, this.y);
 
       // 1. Soft drop shadow & subtle colored outer glow
       ctx.save();
@@ -1060,8 +1107,18 @@
       ctx.lineWidth = Math.max(1.2, r * 0.045);
       ctx.stroke();
 
-      // 4b. Subtle hover / selection highlight ring (Phase 07)
-      if (this.isHovered || this.isSelected || this.selectPulse > 0) {
+      // 4b. Subtle hover / warning / selection highlight ring
+      if (this.warningTimer > 0) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(0, 0, r + 6, 0, Math.PI * 2);
+        ctx.strokeStyle = `rgba(251, 113, 133, ${(this.warningTimer * 0.95).toFixed(3)})`;
+        ctx.lineWidth = 3;
+        ctx.shadowColor = 'rgba(251, 113, 133, 0.75)';
+        ctx.shadowBlur = 16;
+        ctx.stroke();
+        ctx.restore();
+      } else if (this.isHovered || this.isSelected || this.selectPulse > 0) {
         const ringAlpha = this.isSelected
           ? 0.85
           : Math.max(this.isHovered ? 0.45 : 0, this.selectPulse * 0.9);
@@ -1216,12 +1273,13 @@
   const BubbleScene = {
     bubbles: [],
     ripples: [],
+    particles: [],
     selectedBubble: null,
 
     ensureLayout(bounds) {
       if (!bounds || bounds.width < 1 || bounds.height < 1) return;
-      if (this.bubbles.length !== 5) {
-        this.bubbles = createNonOverlappingBubbles(5, bounds);
+      if (this.bubbles.length === 0 && !state.isLevelComplete) {
+        this.bubbles = createNonOverlappingBubbles(state.sequence.length, bounds);
       } else {
         const newRadius = computeBubbleRadius(bounds);
         for (let i = 0; i < this.bubbles.length; i++) {
@@ -1230,12 +1288,38 @@
       }
     },
 
+    resetSequence() {
+      state.sequenceIndex = 0;
+      state.isLevelComplete = false;
+      state.isTransitioning = false;
+      state.nextBubble = state.sequence[0] ?? null;
+      this.selectedBubble = null;
+      this.particles = [];
+      this.ripples = [];
+      this.bubbles = createNonOverlappingBubbles(
+        state.sequence.length,
+        state.playfield
+      );
+
+      if (dom.levelCompleteBanner) {
+        dom.levelCompleteBanner.classList.add('is-hidden');
+        dom.levelCompleteBanner.setAttribute('aria-hidden', 'true');
+      }
+
+      updateHud();
+      setSceneHint(`Pop bubble ${state.sequence[0]} next`, 'neutral');
+    },
+
     findBubbleAt(x, y) {
       const hit = CircleCollision.findTopmostHit(this.bubbles, x, y);
       return hit ? hit.bubble : null;
     },
 
     updateHover(x, y, inside) {
+      if (state.isLevelComplete || state.isTransitioning) {
+        if (dom.canvas) dom.canvas.style.cursor = 'default';
+        return null;
+      }
       let hovered = null;
       if (inside) {
         hovered = this.findBubbleAt(x, y);
@@ -1249,25 +1333,87 @@
       return hovered;
     },
 
-    selectBubbleAt(x, y) {
-      const target = this.findBubbleAt(x, y);
-
-      for (let i = 0; i < this.bubbles.length; i++) {
-        this.bubbles[i].isSelected = this.bubbles[i] === target;
+    spawnPopBurst(x, y, palette) {
+      const count = 12;
+      for (let i = 0; i < count; i++) {
+        const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.35;
+        const speed = 75 + Math.random() * 110;
+        this.particles.push({
+          x,
+          y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          radius: 2.5 + Math.random() * 3.5,
+          color: i % 2 === 0 ? palette.core : palette.highlight,
+          alpha: 1,
+        });
       }
-      this.selectedBubble = target;
+    },
 
-      if (target) {
-        target.selectPulse = 1;
-        this.spawnRipple(x, y, target.palette.core);
-        if (dom.stageEyebrow) {
-          dom.stageEyebrow.textContent = `Level ${state.currentLevel} of ${CONFIG.totalLevels} · Selected Bubble ${target.number}`;
+    triggerLevelComplete() {
+      state.isLevelComplete = true;
+      state.isTransitioning = true;
+      state.nextBubble = null;
+      updateHud();
+      setSceneHint('All 5 bubbles popped in order!', 'success');
+
+      if (dom.completeTitle) {
+        dom.completeTitle.textContent = `Level ${state.currentLevel} Complete!`;
+      }
+      if (dom.levelCompleteBanner) {
+        dom.levelCompleteBanner.classList.remove('is-hidden');
+        dom.levelCompleteBanner.setAttribute('aria-hidden', 'false');
+      }
+      if (dom.canvas) {
+        dom.canvas.style.cursor = 'default';
+      }
+
+      // Brief transition lock prevents accidental stray taps
+      window.setTimeout(() => {
+        state.isTransitioning = false;
+      }, 450);
+    },
+
+    selectBubbleAt(x, y) {
+      if (state.isLevelComplete || state.isTransitioning) {
+        return null;
+      }
+
+      const target = this.findBubbleAt(x, y);
+      if (!target) {
+        this.spawnRipple(x, y, 'rgba(34, 211, 238, 0.45)');
+        return null;
+      }
+
+      const expectedNumber = state.sequence[state.sequenceIndex];
+
+      if (target.number === expectedNumber) {
+        // Correct bubble popped in sequence
+        target.isPopped = true;
+        target.isActive = false;
+        this.spawnRipple(target.x, target.y, target.palette.core);
+        this.spawnPopBurst(target.x, target.y, target.palette);
+
+        state.sequenceIndex += 1;
+        state.nextBubble = state.sequence[state.sequenceIndex] ?? null;
+
+        if (state.sequenceIndex >= state.sequence.length) {
+          this.triggerLevelComplete();
+        } else {
+          updateHud();
+          setSceneHint(
+            `Nice! Now pop bubble ${state.nextBubble}`,
+            'success'
+          );
         }
       } else {
-        this.spawnRipple(x, y, 'rgba(34, 211, 238, 0.55)');
-        if (dom.stageEyebrow) {
-          dom.stageEyebrow.textContent = `Level ${state.currentLevel} of ${CONFIG.totalLevels} · Tap or Click a Bubble`;
-        }
+        // Incorrect order: keep bubble active and show warning feedback
+        target.warningTimer = 1;
+        this.spawnRipple(target.x, target.y, 'rgba(251, 113, 133, 0.85)');
+        setSceneHint(
+          `Wrong order! Pop bubble ${expectedNumber} first`,
+          'warning'
+        );
       }
 
       return target;
@@ -1278,19 +1424,26 @@
         x,
         y,
         color,
-        radius: 6,
-        maxRadius: 38,
-        alpha: 0.72,
+        radius: 8,
+        maxRadius: 48,
+        alpha: 0.8,
       });
     },
 
     mount(context) {
       this.ensureLayout(context.playfield);
+      setSceneHint(
+        state.isLevelComplete
+          ? 'All 5 bubbles popped in order!'
+          : `Pop bubble ${state.sequence[state.sequenceIndex]} next`,
+        state.isLevelComplete ? 'success' : 'neutral'
+      );
     },
 
     unmount() {
       this.bubbles = [];
       this.ripples = [];
+      this.particles = [];
       this.selectedBubble = null;
     },
 
@@ -1301,22 +1454,32 @@
     },
 
     update(dt, context) {
-      // Always decay selection ripples & pulses smoothly even when motion paused
       for (let i = this.ripples.length - 1; i >= 0; i--) {
         const ripple = this.ripples[i];
-        ripple.radius += dt * 115;
-        ripple.alpha -= dt * 1.9;
+        ripple.radius += dt * 130;
+        ripple.alpha -= dt * 2.0;
         if (ripple.alpha <= 0 || ripple.radius >= ripple.maxRadius) {
           this.ripples.splice(i, 1);
+        }
+      }
+
+      for (let i = this.particles.length - 1; i >= 0; i--) {
+        const p = this.particles[i];
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.vx *= 0.94;
+        p.vy *= 0.94;
+        p.alpha -= dt * 2.1;
+        if (p.alpha <= 0) {
+          this.particles.splice(i, 1);
         }
       }
 
       if (!isAmbientMotionActive()) {
         for (let i = 0; i < this.bubbles.length; i++) {
           const b = this.bubbles[i];
-          if (b.selectPulse > 0) {
-            b.selectPulse = Math.max(0, b.selectPulse - dt * 2.8);
-          }
+          if (b.selectPulse > 0) b.selectPulse = Math.max(0, b.selectPulse - dt * 2.8);
+          if (b.warningTimer > 0) b.warningTimer = Math.max(0, b.warningTimer - dt * 2.6);
         }
         return;
       }
@@ -1327,7 +1490,7 @@
     },
 
     render(ctx, context) {
-      if (this.bubbles.length === 0) {
+      if (this.bubbles.length === 0 && !state.isLevelComplete) {
         this.ensureLayout(context.playfield);
       }
 
@@ -1335,7 +1498,19 @@
         this.bubbles[i].draw(ctx);
       }
 
-      // Render smooth tap/click ripple feedback on top
+      if (this.particles.length > 0) {
+        ctx.save();
+        for (let i = 0; i < this.particles.length; i++) {
+          const p = this.particles[i];
+          ctx.globalAlpha = Math.max(0, p.alpha);
+          ctx.fillStyle = p.color;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
       if (this.ripples.length > 0) {
         ctx.save();
         for (let i = 0; i < this.ripples.length; i++) {
@@ -1344,7 +1519,7 @@
           ctx.arc(ripple.x, ripple.y, ripple.radius, 0, Math.PI * 2);
           ctx.strokeStyle = ripple.color;
           ctx.globalAlpha = Math.max(0, ripple.alpha);
-          ctx.lineWidth = 2;
+          ctx.lineWidth = 2.2;
           ctx.stroke();
         }
         ctx.restore();
@@ -1630,6 +1805,12 @@
       }
     }
 
+    if (dom.replaySequenceBtn) {
+      dom.replaySequenceBtn.addEventListener('click', () => {
+        BubbleScene.resetSequence();
+      });
+    }
+
     bindPointerEvents();
   }
 
@@ -1653,6 +1834,10 @@
     dom.hudLevel = document.getElementById('hudLevel');
     dom.hudLives = document.getElementById('hudLives');
     dom.hudNextBubble = document.getElementById('hudNextBubble');
+    dom.sceneHint = document.getElementById('sceneHint');
+    dom.levelCompleteBanner = document.getElementById('levelCompleteBanner');
+    dom.completeTitle = document.getElementById('completeTitle');
+    dom.replaySequenceBtn = document.getElementById('replaySequenceBtn');
     dom.stageEyebrow = document.getElementById('stageEyebrow');
     dom.footerLevelInfo = document.getElementById('footerLevelInfo');
     dom.frame = document.getElementById('canvasFrame');
