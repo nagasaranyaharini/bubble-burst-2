@@ -355,7 +355,7 @@
     if (dom.footerLevelInfo) {
       const levelDef = levelRegistry.get(state.currentLevel);
       const levelLabel = levelDef ? levelDef.name : `Level ${state.currentLevel}`;
-      dom.footerLevelInfo.textContent = `v0.19.0 · ${levelLabel}`;
+      dom.footerLevelInfo.textContent = `v1.0.0 · ${levelLabel}`;
     }
   }
 
