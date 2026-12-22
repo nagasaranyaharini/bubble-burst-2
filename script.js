@@ -310,7 +310,7 @@
     if (dom.footerLevelInfo) {
       const levelDef = levelRegistry.get(state.currentLevel);
       const levelLabel = levelDef ? levelDef.name : `Level ${state.currentLevel}`;
-      dom.footerLevelInfo.textContent = `v0.14.0 · ${levelLabel}`;
+      dom.footerLevelInfo.textContent = `v0.15.0 · ${levelLabel}`;
     }
   }
 
@@ -1017,6 +1017,14 @@
     bonusPoints: CONFIG.sequenceBonusPoints,
   });
 
+  const LEVEL_4 = Object.freeze({
+    id: 4,
+    name: 'Velocity Shift',
+    sequence: [1, 2, 3, 4, 5, 6, 7, 8],
+    speedMultiplier: 1.78, // Advanced speed with 8 bubbles
+    bonusPoints: CONFIG.sequenceBonusPoints,
+  });
+
   /* -------------------------------------------------------------------------
    * 8b. Phase 04–05 — Bubble Sprite Class & Scene Module
    *     Kept separate from the main game loop via setActiveModule().
@@ -1092,6 +1100,16 @@
       glow: 'rgba(251, 113, 133, 0.44)',
       rim: 'rgba(255, 228, 230, 0.72)',
       reflection: 'rgba(253, 164, 175, 0.34)',
+    }),
+    Object.freeze({
+      name: 'sky',
+      highlight: '#e0f2fe',
+      core: '#38bdf8',
+      mid: '#0284c7',
+      deep: '#075985',
+      glow: 'rgba(56, 189, 248, 0.44)',
+      rim: 'rgba(224, 242, 254, 0.72)',
+      reflection: 'rgba(125, 211, 252, 0.34)',
     }),
   ]);
 
@@ -2212,6 +2230,7 @@
     registerLevel(1, LEVEL_1);
     registerLevel(2, LEVEL_2);
     registerLevel(3, LEVEL_3);
+    registerLevel(4, LEVEL_4);
     updateHud();
     setActiveModule(BubbleScene);
     bindEvents();
