@@ -1,9 +1,12 @@
 /**
- * Bubble Burst — Application Entry, Screen Controller & Canvas Shell
+ * Bubble Burst — Application Entry, Screen Controller & Canvas Game Scene
  * ---------------------------------------------------------------------------
- * Phase 02: Elegant Landing Screen & Smooth Screen Transition.
+ * Phase 03: Responsive HTML5 Canvas game scene with dark navy lighting,
+ * decorative twinkling stars, soft ambient depth orbs, pointer coordinate
+ * scaling, Back to Home navigation, and HUD slots ready for Phase 04.
+ *
  * Scalable architecture reserved for exactly 5 playable levels.
- * No gameplay mechanics are implemented yet.
+ * No bubble gameplay mechanics are implemented yet.
  */
 
 (() => {
@@ -15,19 +18,26 @@
   const CONFIG = Object.freeze({
     maxDpr: 2,
     maxDeltaSeconds: 0.05,
-    gridSpacing: 48,
+    gridSpacing: 52,
     totalLevels: 5,
+    initialLives: 3,
     screenTransitionMs: 420,
+    starDensityDivisor: 14000,
+    minStars: 38,
+    maxStars: 96,
+    ambientOrbCount: 5,
     palette: Object.freeze({
-      backgroundTop: '#081024',
-      backgroundBottom: '#050914',
-      cyanGlow: 'rgba(34, 211, 238, 0.14)',
-      purpleGlow: 'rgba(168, 85, 247, 0.16)',
-      pinkGlow: 'rgba(244, 114, 182, 0.09)',
-      gridLine: 'rgba(148, 163, 184, 0.055)',
-      accentCyan: 'rgba(34, 211, 238, 0.55)',
-      accentPurple: 'rgba(168, 85, 247, 0.55)',
-      vignette: 'rgba(2, 5, 14, 0.6)',
+      backgroundTop: '#0a142d',
+      backgroundMid: '#070e22',
+      backgroundBottom: '#040814',
+      cyanGlow: 'rgba(34, 211, 238, 0.16)',
+      purpleGlow: 'rgba(168, 85, 247, 0.17)',
+      pinkGlow: 'rgba(244, 114, 182, 0.1)',
+      gridLine: 'rgba(148, 163, 184, 0.048)',
+      guideRing: 'rgba(34, 211, 238, 0.08)',
+      accentCyan: 'rgba(34, 211, 238, 0.6)',
+      accentPurple: 'rgba(168, 85, 247, 0.58)',
+      vignette: 'rgba(2, 5, 14, 0.58)',
     }),
   });
 
@@ -42,14 +52,46 @@
     audioEnabled: true,
     motionEnabled: true,
     screen: 'landing',
-    currentLevel: 1,
     settingsOpen: false,
+    // Ready for Phase 04 gameplay & 5-level progression
+    score: 0,
+    currentLevel: 1,
+    lives: CONFIG.initialLives,
+    maxLives: CONFIG.initialLives,
+    nextBubble: null,
     viewport: {
       width: 0,
       height: 0,
       dpr: 1,
     },
+    playfield: {
+      x: 0,
+      y: 0,
+      width: 0,
+      height: 0,
+      padding: 20,
+    },
   };
+
+  // Scaled mouse/touch pointer coordinates in logical canvas space
+  const pointer = {
+    x: 0,
+    y: 0,
+    inside: false,
+    isDown: false,
+    type: 'mouse',
+  };
+
+  // Scene atmosphere layers (re-generated cleanly on resize)
+  const sceneData = {
+    stars: [],
+    ambientOrbs: [],
+  };
+
+  const prefersReducedMotion =
+    typeof window.matchMedia === 'function'
+      ? window.matchMedia('(prefers-reduced-motion: reduce)')
+      : { matches: false };
 
   /* -------------------------------------------------------------------------
    * 2b. Extension Points (Reserved for Future Gameplay Phases)
@@ -63,8 +105,12 @@
     return {
       config: CONFIG,
       state,
+      pointer,
+      playfield: state.playfield,
       canvas: dom.canvas,
       ctx: dom.ctx,
+      screenToCanvas,
+      updateHud,
     };
   }
 
@@ -98,7 +144,7 @@
     landingScreen: null,
     gameScreen: null,
     playNowBtn: null,
-    backToLandingBtn: null,
+    backToHomeBtn: null,
     audioButtons: [],
     settingsButtons: [],
     settingsModal: null,
@@ -106,6 +152,10 @@
     settingsDoneBtn: null,
     settingsSoundSwitch: null,
     settingsMotionSwitch: null,
+    hudScore: null,
+    hudLevel: null,
+    hudLives: null,
+    hudNextBubble: null,
     stageEyebrow: null,
     footerLevelInfo: null,
     frame: null,
@@ -119,7 +169,7 @@
   let resizeObserver = null;
 
   /* -------------------------------------------------------------------------
-   * 4. Screen Management (Landing <-> Game)
+   * 4. Screen Navigation (Landing <-> Game)
    * ---------------------------------------------------------------------- */
   function showScreen(targetScreen) {
     const nextScreen = targetScreen === 'game' ? 'game' : 'landing';
@@ -132,7 +182,6 @@
     }
 
     if (nextScreen === 'game') {
-      // Reveal canvas only when entering the game screen
       dom.canvas.hidden = false;
       dom.gameScreen.classList.remove('is-hidden');
       dom.gameScreen.setAttribute('aria-hidden', 'false');
@@ -143,9 +192,8 @@
       if (dom.statusText) {
         dom.statusText.textContent = 'Ready';
       }
-      updateLevelLabels();
+      updateHud();
 
-      // Measure and start canvas render loop once layout is visible
       window.requestAnimationFrame(() => {
         resizeCanvas();
         if (!document.hidden) {
@@ -155,6 +203,8 @@
       });
     } else {
       stopLoop();
+      pointer.inside = false;
+      pointer.isDown = false;
 
       dom.landingScreen.classList.remove('is-hidden');
       dom.landingScreen.setAttribute('aria-hidden', 'false');
@@ -162,7 +212,6 @@
       dom.gameScreen.classList.add('is-hidden');
       dom.gameScreen.setAttribute('aria-hidden', 'true');
 
-      // Keep canvas truly hidden after fade-out completes
       canvasHideTimer = window.setTimeout(() => {
         if (state.screen === 'landing' && dom.canvas) {
           dom.canvas.hidden = true;
@@ -175,15 +224,6 @@
           dom.playNowBtn.focus({ preventScroll: true });
         });
       }
-    }
-  }
-
-  function updateLevelLabels() {
-    if (dom.stageEyebrow) {
-      dom.stageEyebrow.textContent = `Level ${state.currentLevel} of ${CONFIG.totalLevels}`;
-    }
-    if (dom.footerLevelInfo) {
-      dom.footerLevelInfo.textContent = `v0.2.0 · ${CONFIG.totalLevels} Levels`;
     }
   }
 
@@ -203,8 +243,49 @@
   }
 
   /* -------------------------------------------------------------------------
-   * 5. Canvas Sizing (DPR-Aware)
+   * 5. HUD Synchronization (Ready for Future Gameplay)
    * ---------------------------------------------------------------------- */
+  function updateHud() {
+    if (dom.hudScore) {
+      dom.hudScore.textContent = String(state.score);
+    }
+
+    if (dom.hudLevel) {
+      dom.hudLevel.textContent = `${state.currentLevel} / ${CONFIG.totalLevels}`;
+    }
+
+    if (dom.hudLives) {
+      const pips = dom.hudLives.querySelectorAll('.life-pip');
+      pips.forEach((pip, index) => {
+        pip.classList.toggle('is-lost', index >= state.lives);
+      });
+      dom.hudLives.setAttribute(
+        'aria-label',
+        `${state.lives} ${state.lives === 1 ? 'life' : 'lives'} remaining`
+      );
+    }
+
+    if (dom.stageEyebrow) {
+      dom.stageEyebrow.textContent = `Level ${state.currentLevel} of ${CONFIG.totalLevels} · Scene Ready`;
+    }
+
+    if (dom.footerLevelInfo) {
+      dom.footerLevelInfo.textContent = `v0.3.0 · ${CONFIG.totalLevels} Levels`;
+    }
+  }
+
+  /* -------------------------------------------------------------------------
+   * 6. Canvas Sizing & Coordinate Scaling
+   * ---------------------------------------------------------------------- */
+  function computePlayfieldBounds(width, height) {
+    const padding = Math.min(28, Math.max(14, Math.min(width, height) * 0.04));
+    state.playfield.x = padding;
+    state.playfield.y = padding;
+    state.playfield.width = Math.max(1, width - padding * 2);
+    state.playfield.height = Math.max(1, height - padding * 2);
+    state.playfield.padding = padding;
+  }
+
   function resizeCanvas() {
     if (!dom.frame || !dom.canvas || !dom.ctx || dom.canvas.hidden) return;
 
@@ -215,6 +296,9 @@
     const height = Math.max(1, Math.floor(rect.height));
     const dpr = Math.min(window.devicePixelRatio || 1, CONFIG.maxDpr);
 
+    const sizeChanged =
+      width !== state.viewport.width || height !== state.viewport.height;
+
     state.viewport.width = width;
     state.viewport.height = height;
     state.viewport.dpr = dpr;
@@ -223,13 +307,45 @@
     dom.canvas.height = Math.floor(height * dpr);
     dom.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
+    computePlayfieldBounds(width, height);
+
+    if (sizeChanged || sceneData.stars.length === 0) {
+      populateSceneAtmosphere(width, height);
+    }
+
     updateMetricsLabel();
 
     if (activeModule && typeof activeModule.onResize === 'function') {
-      activeModule.onResize({ ...state.viewport });
+      activeModule.onResize({ ...state.viewport }, { ...state.playfield });
     }
 
     render(dom.ctx);
+  }
+
+  /**
+   * Converts browser client coordinates (mouse or touch) into logical canvas
+   * coordinates matching the DPR-scaled 2D context space.
+   *
+   * @param {number} clientX
+   * @param {number} clientY
+   * @returns {{ x: number, y: number, inside: boolean }}
+   */
+  function screenToCanvas(clientX, clientY) {
+    if (!dom.canvas) {
+      return { x: 0, y: 0, inside: false };
+    }
+    const rect = dom.canvas.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) {
+      return { x: 0, y: 0, inside: false };
+    }
+    const scaleX = state.viewport.width / rect.width;
+    const scaleY = state.viewport.height / rect.height;
+    const x = (clientX - rect.left) * scaleX;
+    const y = (clientY - rect.top) * scaleY;
+    const inside =
+      x >= 0 && x <= state.viewport.width && y >= 0 && y <= state.viewport.height;
+
+    return { x, y, inside };
   }
 
   function updateMetricsLabel() {
@@ -240,17 +356,101 @@
   }
 
   /* -------------------------------------------------------------------------
-   * 6. Update & Render Pipeline
+   * 7. Decorative Scene Atmosphere (Stars & Soft Background Effects)
    * ---------------------------------------------------------------------- */
+  function createSeededRandom(seed) {
+    let value = seed >>> 0;
+    return () => {
+      value = (value * 1664525 + 1013904223) >>> 0;
+      return value / 4294967296;
+    };
+  }
+
+  function populateSceneAtmosphere(width, height) {
+    const rand = createSeededRandom(202603);
+    const area = width * height;
+    const starCount = Math.min(
+      CONFIG.maxStars,
+      Math.max(CONFIG.minStars, Math.round(area / CONFIG.starDensityDivisor))
+    );
+
+    const starColors = [
+      '232, 244, 255', // crisp white-blue
+      '34, 211, 238',  // cyan
+      '196, 181, 253', // soft lavender/purple
+      '249, 168, 212', // soft pink
+    ];
+
+    sceneData.stars = Array.from({ length: starCount }, (_, i) => {
+      const isSparkle = i % 11 === 0;
+      const colorRoll = rand();
+      let rgb = starColors[0];
+      if (colorRoll > 0.78) rgb = starColors[1];
+      else if (colorRoll > 0.62) rgb = starColors[2];
+      else if (colorRoll > 0.54) rgb = starColors[3];
+
+      return {
+        x: rand() * width,
+        y: rand() * height,
+        radius: isSparkle ? 1.7 + rand() * 1.1 : 0.65 + rand() * 1.25,
+        baseAlpha: isSparkle ? 0.52 + rand() * 0.34 : 0.22 + rand() * 0.48,
+        twinkleSpeed: 0.7 + rand() * 1.6,
+        twinklePhase: rand() * Math.PI * 2,
+        driftSpeed: 2 + rand() * 5,
+        rgb,
+        isSparkle,
+      };
+    });
+
+    const orbPalettes = [
+      '34, 211, 238',
+      '168, 85, 247',
+      '244, 114, 182',
+      '56, 189, 248',
+      '192, 132, 252',
+    ];
+    const baseRadius = Math.min(width, height);
+
+    sceneData.ambientOrbs = Array.from({ length: CONFIG.ambientOrbCount }, (_, i) => ({
+      anchorX: (0.14 + rand() * 0.72) * width,
+      anchorY: (0.14 + rand() * 0.72) * height,
+      radius: Math.max(46, baseRadius * (0.12 + rand() * 0.14)),
+      alpha: 0.045 + rand() * 0.04,
+      orbitX: 12 + rand() * 22,
+      orbitY: 10 + rand() * 20,
+      speed: 0.18 + rand() * 0.22,
+      phase: rand() * Math.PI * 2,
+      rgb: orbPalettes[i % orbPalettes.length],
+    }));
+  }
+
+  /* -------------------------------------------------------------------------
+   * 8. Modular Update & Render Pipeline
+   * ---------------------------------------------------------------------- */
+  function isAmbientMotionActive() {
+    return state.motionEnabled && !prefersReducedMotion.matches;
+  }
 
   /**
    * Per-frame simulation hook.
-   * Gameplay updates (entities, collisions, scoring, timers) will live here.
+   * Future gameplay entities, bubble movement, and collision detection
+   * plug in through `activeModule.update(...)`.
    *
    * @param {number} dt Delta time in seconds (clamped).
    */
   function update(dt) {
     state.elapsed += dt;
+
+    if (isAmbientMotionActive()) {
+      const { height } = state.viewport;
+      for (let i = 0; i < sceneData.stars.length; i++) {
+        const star = sceneData.stars[i];
+        star.y -= star.driftSpeed * dt;
+        if (star.y < -4) {
+          star.y = height + 4;
+        }
+      }
+    }
 
     if (activeModule && typeof activeModule.update === 'function') {
       activeModule.update(dt, getRuntimeContext());
@@ -258,7 +458,7 @@
   }
 
   /**
-   * Renders the minimal arcade canvas backdrop.
+   * Layered scene renderer structured for easy extension in Phase 04+.
    *
    * @param {CanvasRenderingContext2D} ctx
    */
@@ -268,143 +468,231 @@
 
     ctx.clearRect(0, 0, width, height);
 
-    drawBackground(ctx, width, height);
-    drawSubtleGrid(ctx, width, height);
-    drawCornerReticles(ctx, width, height);
-    drawVignette(ctx, width, height);
-
-    if (activeModule && typeof activeModule.render === 'function') {
-      activeModule.render(ctx, getRuntimeContext());
-    }
+    SceneRenderer.drawBackground(ctx, width, height);
+    SceneRenderer.drawAmbientOrbs(ctx, state.elapsed);
+    SceneRenderer.drawStars(ctx, state.elapsed);
+    SceneRenderer.drawSubtleGrid(ctx, width, height);
+    SceneRenderer.drawPlayfieldGuides(ctx, width, height);
+    SceneRenderer.drawEntitiesLayer(ctx);
+    SceneRenderer.drawCornerReticles(ctx, state.playfield);
+    SceneRenderer.drawVignette(ctx, width, height);
   }
 
-  function drawBackground(ctx, width, height) {
-    const baseGradient = ctx.createLinearGradient(0, 0, 0, height);
-    baseGradient.addColorStop(0, CONFIG.palette.backgroundTop);
-    baseGradient.addColorStop(1, CONFIG.palette.backgroundBottom);
-    ctx.fillStyle = baseGradient;
-    ctx.fillRect(0, 0, width, height);
+  const SceneRenderer = {
+    drawBackground(ctx, width, height) {
+      const baseGradient = ctx.createLinearGradient(0, 0, 0, height);
+      baseGradient.addColorStop(0, CONFIG.palette.backgroundTop);
+      baseGradient.addColorStop(0.55, CONFIG.palette.backgroundMid);
+      baseGradient.addColorStop(1, CONFIG.palette.backgroundBottom);
+      ctx.fillStyle = baseGradient;
+      ctx.fillRect(0, 0, width, height);
 
-    const maxDim = Math.max(width, height);
+      const maxDim = Math.max(width, height);
 
-    const cyanGlow = ctx.createRadialGradient(
-      width * 0.2,
-      height * 0.18,
-      0,
-      width * 0.2,
-      height * 0.18,
-      maxDim * 0.55
-    );
-    cyanGlow.addColorStop(0, CONFIG.palette.cyanGlow);
-    cyanGlow.addColorStop(1, 'rgba(34, 211, 238, 0)');
-    ctx.fillStyle = cyanGlow;
-    ctx.fillRect(0, 0, width, height);
+      const cyanGlow = ctx.createRadialGradient(
+        width * 0.18,
+        height * 0.16,
+        0,
+        width * 0.18,
+        height * 0.16,
+        maxDim * 0.56
+      );
+      cyanGlow.addColorStop(0, CONFIG.palette.cyanGlow);
+      cyanGlow.addColorStop(1, 'rgba(34, 211, 238, 0)');
+      ctx.fillStyle = cyanGlow;
+      ctx.fillRect(0, 0, width, height);
 
-    const purpleGlow = ctx.createRadialGradient(
-      width * 0.82,
-      height * 0.78,
-      0,
-      width * 0.82,
-      height * 0.78,
-      maxDim * 0.55
-    );
-    purpleGlow.addColorStop(0, CONFIG.palette.purpleGlow);
-    purpleGlow.addColorStop(1, 'rgba(168, 85, 247, 0)');
-    ctx.fillStyle = purpleGlow;
-    ctx.fillRect(0, 0, width, height);
+      const purpleGlow = ctx.createRadialGradient(
+        width * 0.84,
+        height * 0.78,
+        0,
+        width * 0.84,
+        height * 0.78,
+        maxDim * 0.58
+      );
+      purpleGlow.addColorStop(0, CONFIG.palette.purpleGlow);
+      purpleGlow.addColorStop(1, 'rgba(168, 85, 247, 0)');
+      ctx.fillStyle = purpleGlow;
+      ctx.fillRect(0, 0, width, height);
 
-    const pinkGlow = ctx.createRadialGradient(
-      width * 0.52,
-      height * 0.92,
-      0,
-      width * 0.52,
-      height * 0.92,
-      maxDim * 0.45
-    );
-    pinkGlow.addColorStop(0, CONFIG.palette.pinkGlow);
-    pinkGlow.addColorStop(1, 'rgba(244, 114, 182, 0)');
-    ctx.fillStyle = pinkGlow;
-    ctx.fillRect(0, 0, width, height);
-  }
+      const pinkGlow = ctx.createRadialGradient(
+        width * 0.5,
+        height * 0.94,
+        0,
+        width * 0.5,
+        height * 0.94,
+        maxDim * 0.42
+      );
+      pinkGlow.addColorStop(0, CONFIG.palette.pinkGlow);
+      pinkGlow.addColorStop(1, 'rgba(244, 114, 182, 0)');
+      ctx.fillStyle = pinkGlow;
+      ctx.fillRect(0, 0, width, height);
+    },
 
-  function drawSubtleGrid(ctx, width, height) {
-    const spacing = CONFIG.gridSpacing;
-    const offsetX = (width % spacing) / 2;
-    const offsetY = (height % spacing) / 2;
+    drawAmbientOrbs(ctx, elapsed) {
+      const animate = isAmbientMotionActive();
+      for (let i = 0; i < sceneData.ambientOrbs.length; i++) {
+        const orb = sceneData.ambientOrbs[i];
+        const t = animate ? elapsed * orb.speed + orb.phase : orb.phase;
+        const x = orb.anchorX + Math.cos(t) * orb.orbitX;
+        const y = orb.anchorY + Math.sin(t * 0.8) * orb.orbitY;
 
-    ctx.save();
-    ctx.strokeStyle = CONFIG.palette.gridLine;
-    ctx.lineWidth = 1;
-    ctx.beginPath();
+        const gradient = ctx.createRadialGradient(x, y, 0, x, y, orb.radius);
+        gradient.addColorStop(0, `rgba(${orb.rgb}, ${orb.alpha})`);
+        gradient.addColorStop(1, `rgba(${orb.rgb}, 0)`);
 
-    for (let x = offsetX; x <= width; x += spacing) {
-      const snappedX = Math.floor(x) + 0.5;
-      ctx.moveTo(snappedX, 0);
-      ctx.lineTo(snappedX, height);
-    }
+        ctx.fillStyle = gradient;
+        ctx.beginPath();
+        ctx.arc(x, y, orb.radius, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    },
 
-    for (let y = offsetY; y <= height; y += spacing) {
-      const snappedY = Math.floor(y) + 0.5;
-      ctx.moveTo(0, snappedY);
-      ctx.lineTo(width, snappedY);
-    }
+    drawStars(ctx, elapsed) {
+      const animate = isAmbientMotionActive();
+      ctx.save();
 
-    ctx.stroke();
-    ctx.restore();
-  }
+      for (let i = 0; i < sceneData.stars.length; i++) {
+        const star = sceneData.stars[i];
+        const twinkle = animate
+          ? 0.58 + 0.42 * Math.sin(elapsed * star.twinkleSpeed + star.twinklePhase)
+          : 0.85;
+        const alpha = star.baseAlpha * twinkle;
 
-  function drawCornerReticles(ctx, width, height) {
-    const inset = Math.min(24, Math.max(14, Math.min(width, height) * 0.04));
-    const arm = Math.min(20, Math.max(12, Math.min(width, height) * 0.04));
+        ctx.fillStyle = `rgba(${star.rgb}, ${alpha.toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(star.x, star.y, star.radius, 0, Math.PI * 2);
+        ctx.fill();
 
-    ctx.save();
-    ctx.lineWidth = 1.5;
-    ctx.lineCap = 'round';
+        if (star.isSparkle) {
+          const arm = star.radius * 3.1;
+          ctx.strokeStyle = `rgba(${star.rgb}, ${(alpha * 0.65).toFixed(3)})`;
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(star.x - arm, star.y);
+          ctx.lineTo(star.x + arm, star.y);
+          ctx.moveTo(star.x, star.y - arm);
+          ctx.lineTo(star.x, star.y + arm);
+          ctx.stroke();
+        }
+      }
 
-    ctx.strokeStyle = CONFIG.palette.accentCyan;
-    ctx.beginPath();
-    ctx.moveTo(inset, inset + arm);
-    ctx.lineTo(inset, inset);
-    ctx.lineTo(inset + arm, inset);
+      ctx.restore();
+    },
 
-    ctx.moveTo(inset, height - inset - arm);
-    ctx.lineTo(inset, height - inset);
-    ctx.lineTo(inset + arm, height - inset);
-    ctx.stroke();
+    drawSubtleGrid(ctx, width, height) {
+      const spacing = CONFIG.gridSpacing;
+      const offsetX = (width % spacing) / 2;
+      const offsetY = (height % spacing) / 2;
 
-    ctx.strokeStyle = CONFIG.palette.accentPurple;
-    ctx.beginPath();
-    ctx.moveTo(width - inset - arm, inset);
-    ctx.lineTo(width - inset, inset);
-    ctx.lineTo(width - inset, inset + arm);
+      ctx.save();
+      ctx.strokeStyle = CONFIG.palette.gridLine;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
 
-    ctx.moveTo(width - inset - arm, height - inset);
-    ctx.lineTo(width - inset, height - inset);
-    ctx.lineTo(width - inset, height - inset - arm);
-    ctx.stroke();
+      for (let x = offsetX; x <= width; x += spacing) {
+        const snappedX = Math.floor(x) + 0.5;
+        ctx.moveTo(snappedX, 0);
+        ctx.lineTo(snappedX, height);
+      }
 
-    ctx.restore();
-  }
+      for (let y = offsetY; y <= height; y += spacing) {
+        const snappedY = Math.floor(y) + 0.5;
+        ctx.moveTo(0, snappedY);
+        ctx.lineTo(width, snappedY);
+      }
 
-  function drawVignette(ctx, width, height) {
-    const radius = Math.hypot(width, height) * 0.56;
-    const vignette = ctx.createRadialGradient(
-      width / 2,
-      height / 2,
-      radius * 0.42,
-      width / 2,
-      height / 2,
-      radius
-    );
-    vignette.addColorStop(0, 'rgba(0, 0, 0, 0)');
-    vignette.addColorStop(1, CONFIG.palette.vignette);
+      ctx.stroke();
+      ctx.restore();
+    },
 
-    ctx.fillStyle = vignette;
-    ctx.fillRect(0, 0, width, height);
-  }
+    drawPlayfieldGuides(ctx, width, height) {
+      const cx = width * 0.5;
+      const cy = height * 0.5;
+      const ringRadius = Math.min(width, height) * 0.24;
+
+      ctx.save();
+      ctx.strokeStyle = CONFIG.palette.guideRing;
+      ctx.lineWidth = 1;
+
+      ctx.beginPath();
+      ctx.arc(cx, cy, ringRadius, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.setLineDash([4, 8]);
+      ctx.strokeStyle = 'rgba(168, 85, 247, 0.09)';
+      ctx.beginPath();
+      ctx.arc(cx, cy, ringRadius * 1.48, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.restore();
+    },
+
+    /**
+     * Reserved render slot for future gameplay entities:
+     * bubbles, sprites, aim lines, particles, and collision effects.
+     */
+    drawEntitiesLayer(ctx) {
+      if (activeModule && typeof activeModule.render === 'function') {
+        activeModule.render(ctx, getRuntimeContext());
+      }
+    },
+
+    drawCornerReticles(ctx, bounds) {
+      const { x, y, width, height } = bounds;
+      const arm = Math.min(22, Math.max(12, Math.min(width, height) * 0.04));
+      const right = x + width;
+      const bottom = y + height;
+
+      ctx.save();
+      ctx.lineWidth = 1.6;
+      ctx.lineCap = 'round';
+
+      ctx.strokeStyle = CONFIG.palette.accentCyan;
+      ctx.beginPath();
+      ctx.moveTo(x, y + arm);
+      ctx.lineTo(x, y);
+      ctx.lineTo(x + arm, y);
+
+      ctx.moveTo(x, bottom - arm);
+      ctx.lineTo(x, bottom);
+      ctx.lineTo(x + arm, bottom);
+      ctx.stroke();
+
+      ctx.strokeStyle = CONFIG.palette.accentPurple;
+      ctx.beginPath();
+      ctx.moveTo(right - arm, y);
+      ctx.lineTo(right, y);
+      ctx.lineTo(right, y + arm);
+
+      ctx.moveTo(right - arm, bottom);
+      ctx.lineTo(right, bottom);
+      ctx.lineTo(right, bottom - arm);
+      ctx.stroke();
+
+      ctx.restore();
+    },
+
+    drawVignette(ctx, width, height) {
+      const radius = Math.hypot(width, height) * 0.56;
+      const vignette = ctx.createRadialGradient(
+        width / 2,
+        height / 2,
+        radius * 0.42,
+        width / 2,
+        height / 2,
+        radius
+      );
+      vignette.addColorStop(0, 'rgba(0, 0, 0, 0)');
+      vignette.addColorStop(1, CONFIG.palette.vignette);
+
+      ctx.fillStyle = vignette;
+      ctx.fillRect(0, 0, width, height);
+    },
+  };
 
   /* -------------------------------------------------------------------------
-   * 7. Animation Loop Lifecycle
+   * 9. Animation Loop Lifecycle
    * ---------------------------------------------------------------------- */
   function frame(timestamp) {
     if (!state.isRunning) return;
@@ -440,7 +728,39 @@
   }
 
   /* -------------------------------------------------------------------------
-   * 8. UI Controls (Audio, Settings, Fullscreen)
+   * 10. Pointer Events (Mouse & Touch Scaling Ready for Gameplay)
+   * ---------------------------------------------------------------------- */
+  function updatePointerFromEvent(event) {
+    const coords = screenToCanvas(event.clientX, event.clientY);
+    pointer.x = coords.x;
+    pointer.y = coords.y;
+    pointer.inside = coords.inside;
+    pointer.type = event.pointerType || 'mouse';
+  }
+
+  function bindPointerEvents() {
+    if (!dom.canvas) return;
+
+    dom.canvas.addEventListener('pointermove', updatePointerFromEvent);
+    dom.canvas.addEventListener('pointerdown', (event) => {
+      updatePointerFromEvent(event);
+      pointer.isDown = true;
+    });
+    dom.canvas.addEventListener('pointerup', (event) => {
+      updatePointerFromEvent(event);
+      pointer.isDown = false;
+    });
+    dom.canvas.addEventListener('pointerleave', () => {
+      pointer.inside = false;
+    });
+    dom.canvas.addEventListener('pointercancel', () => {
+      pointer.inside = false;
+      pointer.isDown = false;
+    });
+  }
+
+  /* -------------------------------------------------------------------------
+   * 11. UI Controls (Audio, Settings, Fullscreen)
    * ---------------------------------------------------------------------- */
   function syncAudioUI() {
     dom.audioButtons.forEach((btn) => {
@@ -549,7 +869,7 @@
   }
 
   /* -------------------------------------------------------------------------
-   * 9. Initialization
+   * 12. Initialization
    * ---------------------------------------------------------------------- */
   function bindEvents() {
     if (typeof ResizeObserver !== 'undefined' && dom.frame) {
@@ -571,8 +891,8 @@
       dom.playNowBtn.addEventListener('click', handlePlayNow);
     }
 
-    if (dom.backToLandingBtn) {
-      dom.backToLandingBtn.addEventListener('click', () => showScreen('landing'));
+    if (dom.backToHomeBtn) {
+      dom.backToHomeBtn.addEventListener('click', () => showScreen('landing'));
     }
 
     dom.audioButtons.forEach((btn) => {
@@ -614,13 +934,15 @@
         dom.fullscreenToggleBtn.addEventListener('click', handleFullscreenToggle);
       }
     }
+
+    bindPointerEvents();
   }
 
   function init() {
     dom.landingScreen = document.getElementById('landingScreen');
     dom.gameScreen = document.getElementById('gameScreen');
     dom.playNowBtn = document.getElementById('playNowBtn');
-    dom.backToLandingBtn = document.getElementById('backToLandingBtn');
+    dom.backToHomeBtn = document.getElementById('backToHomeBtn');
     dom.audioButtons = Array.from(
       document.querySelectorAll('[data-action="toggle-audio"]')
     );
@@ -632,6 +954,10 @@
     dom.settingsDoneBtn = document.getElementById('settingsDoneBtn');
     dom.settingsSoundSwitch = document.getElementById('settingsSoundSwitch');
     dom.settingsMotionSwitch = document.getElementById('settingsMotionSwitch');
+    dom.hudScore = document.getElementById('hudScore');
+    dom.hudLevel = document.getElementById('hudLevel');
+    dom.hudLives = document.getElementById('hudLives');
+    dom.hudNextBubble = document.getElementById('hudNextBubble');
     dom.stageEyebrow = document.getElementById('stageEyebrow');
     dom.footerLevelInfo = document.getElementById('footerLevelInfo');
     dom.frame = document.getElementById('canvasFrame');
@@ -656,7 +982,7 @@
     syncAudioUI();
     syncMotionUI();
     syncFullscreenButton();
-    updateLevelLabels();
+    updateHud();
     bindEvents();
   }
 
@@ -670,15 +996,21 @@
   window.BubbleBurst = Object.freeze({
     config: CONFIG,
     showScreen,
+    screenToCanvas,
+    updateHud,
     registerLevel,
     getLevel: (levelNumber) => levelRegistry.get(levelNumber) || null,
     getRegisteredLevelIds: () => Array.from(levelRegistry.keys()).sort((a, b) => a - b),
     setActiveModule,
+    getPointerState: () => ({ ...pointer }),
+    getPlayfieldBounds: () => ({ ...state.playfield }),
     getState: () => ({
       isRunning: state.isRunning,
       audioEnabled: state.audioEnabled,
       motionEnabled: state.motionEnabled,
       screen: state.screen,
+      score: state.score,
+      lives: state.lives,
       currentLevel: state.currentLevel,
       totalLevels: CONFIG.totalLevels,
       viewport: { ...state.viewport },

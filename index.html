@@ -195,34 +195,52 @@
       <div class="app-shell">
         <!-- Top Header / HUD Shell -->
         <header class="app-header" role="banner">
-          <button
-            type="button"
-            class="brand brand-button"
-            id="backToLandingBtn"
-            title="Return to title screen"
-            aria-label="Return to title screen"
-          >
-            <span class="brand-mark" aria-hidden="true">
-              <svg viewBox="0 0 32 32" fill="none">
-                <defs>
-                  <linearGradient id="brand-grad" x1="0" y1="0" x2="32" y2="32">
-                    <stop offset="0%" stop-color="#22d3ee" />
-                    <stop offset="55%" stop-color="#a855f7" />
-                    <stop offset="100%" stop-color="#f472b6" />
-                  </linearGradient>
-                </defs>
-                <circle
-                  cx="16"
-                  cy="16"
-                  r="11.5"
-                  stroke="url(#brand-grad)"
-                  stroke-width="2.5"
-                />
-                <circle cx="12.2" cy="11.8" r="2.2" fill="#22d3ee" opacity="0.9" />
+          <div class="header-left">
+            <button
+              type="button"
+              class="back-home-button"
+              id="backToHomeBtn"
+              aria-label="Back to Home"
+              title="Back to Home"
+            >
+              <svg
+                class="icon"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="m15 18-6-6 6-6" />
               </svg>
-            </span>
-            <span class="brand-title">Bubble Burst</span>
-          </button>
+              <span class="back-home-label">Back to Home</span>
+            </button>
+
+            <div class="brand" aria-hidden="true">
+              <span class="brand-mark brand-mark--sm">
+                <svg viewBox="0 0 32 32" fill="none">
+                  <defs>
+                    <linearGradient id="brand-grad" x1="0" y1="0" x2="32" y2="32">
+                      <stop offset="0%" stop-color="#22d3ee" />
+                      <stop offset="55%" stop-color="#a855f7" />
+                      <stop offset="100%" stop-color="#f472b6" />
+                    </linearGradient>
+                  </defs>
+                  <circle
+                    cx="16"
+                    cy="16"
+                    r="11.5"
+                    stroke="url(#brand-grad)"
+                    stroke-width="2.5"
+                  />
+                  <circle cx="12.2" cy="11.8" r="2.2" fill="#22d3ee" opacity="0.9" />
+                </svg>
+              </span>
+              <span class="brand-title">Bubble Burst</span>
+            </div>
+          </div>
 
           <div class="header-controls" role="toolbar" aria-label="Game controls">
             <span class="status-pill" id="statusPill" aria-live="polite">
@@ -338,6 +356,39 @@
           </div>
         </header>
 
+        <!-- HUD Bar (Ready for Score, Level, Lives & Next Bubble) -->
+        <section class="game-hud" aria-label="Game status">
+          <div class="hud-card hud-card--score">
+            <span class="hud-label">Score</span>
+            <span class="hud-value" id="hudScore">0</span>
+          </div>
+
+          <div class="hud-card hud-card--level">
+            <span class="hud-label">Level</span>
+            <span class="hud-value" id="hudLevel">1 / 5</span>
+          </div>
+
+          <div class="hud-card hud-card--lives">
+            <span class="hud-label">Lives</span>
+            <div class="lives-pips" id="hudLives" aria-label="3 lives remaining">
+              <span class="life-pip" aria-hidden="true"></span>
+              <span class="life-pip" aria-hidden="true"></span>
+              <span class="life-pip" aria-hidden="true"></span>
+            </div>
+          </div>
+
+          <div class="hud-card hud-card--next">
+            <span class="hud-label">Next</span>
+            <span
+              class="next-bubble-slot"
+              id="hudNextBubble"
+              role="img"
+              aria-label="Next bubble preview slot"
+              title="Next bubble preview"
+            ></span>
+          </div>
+        </section>
+
         <!-- Main Game Stage -->
         <main class="stage-wrapper" id="stageWrapper">
           <div class="canvas-frame" id="canvasFrame">
@@ -351,14 +402,11 @@
               Your browser does not support the HTML5 Canvas element.
             </canvas>
 
-            <!-- Minimal UI Overlay Layer (future menus / HUD overlays live here) -->
+            <!-- Non-blocking Scene Overlay Layer (future in-canvas prompts live here) -->
             <div class="stage-overlay" id="stageOverlay">
-              <div class="hero-card">
-                <p class="hero-eyebrow" id="stageEyebrow">Level 1 of 5</p>
-                <h2 class="hero-title">Bubble Burst</h2>
-                <p class="hero-subtitle">
-                  Canvas ready. Gameplay begins in the next phase.
-                </p>
+              <div class="scene-hint" id="sceneHint">
+                <span class="scene-hint-dot" aria-hidden="true"></span>
+                <span id="stageEyebrow">Level 1 of 5 &middot; Scene Ready</span>
               </div>
             </div>
           </div>
@@ -368,7 +416,7 @@
         <footer class="app-footer" role="contentinfo">
           <span class="footer-meta" id="canvasMetrics">Canvas: -- &times; --</span>
           <span class="footer-divider" aria-hidden="true"></span>
-          <span class="footer-meta" id="footerLevelInfo">v0.2.0 &middot; 5 Levels</span>
+          <span class="footer-meta" id="footerLevelInfo">v0.3.0 &middot; 5 Levels</span>
         </footer>
       </div>
     </section>
