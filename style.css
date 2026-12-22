@@ -1670,6 +1670,74 @@ button {
   }
 }
 
+/* Phase 19 — Result Screen Stats & Action Row */
+.victory-banner {
+  border-color: rgba(34, 211, 238, 0.48);
+  box-shadow:
+    0 24px 64px rgba(2, 6, 18, 0.78),
+    0 0 42px rgba(34, 211, 238, 0.2),
+    0 0 60px rgba(168, 85, 247, 0.18);
+}
+
+.victory-eyebrow {
+  color: var(--accent-cyan);
+}
+
+.victory-title {
+  background: linear-gradient(115deg, #ffffff 8%, var(--accent-cyan) 42%, var(--accent-purple) 72%, var(--accent-pink) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.result-stats {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.55rem;
+  margin: 0.25rem 0 0.4rem;
+}
+
+.result-stat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.18rem;
+  padding: 0.55rem 0.45rem;
+  border-radius: var(--radius-sm);
+  background: rgba(15, 25, 50, 0.72);
+  border: 1px solid rgba(148, 163, 184, 0.14);
+}
+
+.result-stat__label {
+  font-size: 0.6rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.result-stat__value {
+  font-family: var(--font-mono);
+  font-size: 1.05rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
+}
+
+.result-stat__value--cyan {
+  color: var(--accent-cyan);
+}
+
+.result-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  margin-top: 0.25rem;
+}
+
 /* --------------------------------------------------------------------------
    8. Phase 18 — Screen Feedback Animations
    -------------------------------------------------------------------------- */

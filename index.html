@@ -511,7 +511,7 @@
                 </button>
               </div>
 
-              <!-- Game Over Banner (Phase 11 lives depleted state) -->
+              <!-- Game Over Banner (Phase 19 — Full Result Summary) -->
               <div
                 class="level-complete-banner game-over-banner is-hidden"
                 id="gameOverBanner"
@@ -521,12 +521,74 @@
               >
                 <p class="complete-eyebrow game-over-eyebrow">Out of Lives</p>
                 <h2 class="complete-title">Game Over</h2>
-                <p class="complete-subtitle" id="gameOverStats">
-                  Score: 0 &middot; Level 1 of 5
+                <p class="complete-subtitle" id="gameOverMessage">
+                  Keep going — pop the bubbles in order!
                 </p>
-                <button type="button" class="play-button play-button--compact" id="tryAgainBtn">
-                  <span class="play-button__label">Try Again</span>
-                </button>
+                <div class="result-stats" id="gameOverStats">
+                  <div class="result-stat">
+                    <span class="result-stat__label">Final Score</span>
+                    <span class="result-stat__value" id="gameOverScore">0</span>
+                  </div>
+                  <div class="result-stat">
+                    <span class="result-stat__label">Levels Done</span>
+                    <span class="result-stat__value" id="gameOverLevels">0 / 5</span>
+                  </div>
+                  <div class="result-stat">
+                    <span class="result-stat__label">Best Score</span>
+                    <span class="result-stat__value result-stat__value--cyan" id="gameOverBest">0</span>
+                  </div>
+                </div>
+                <div class="result-actions">
+                  <button type="button" class="play-button play-button--compact" id="tryAgainBtn">
+                    <span class="play-button__label">Play Again</span>
+                  </button>
+                  <button type="button" class="ghost-button" id="gameOverLevelsBtn">
+                    Levels
+                  </button>
+                  <button type="button" class="ghost-button" id="gameOverHomeBtn">
+                    Home
+                  </button>
+                </div>
+              </div>
+
+              <!-- Victory Banner (Phase 19 — Shown Only After Completing All 5 Levels) -->
+              <div
+                class="level-complete-banner victory-banner is-hidden"
+                id="victoryBanner"
+                role="dialog"
+                aria-live="polite"
+                aria-hidden="true"
+              >
+                <p class="complete-eyebrow victory-eyebrow">All 5 Levels Cleared</p>
+                <h2 class="complete-title victory-title">Victory!</h2>
+                <p class="complete-subtitle" id="victoryMessage">
+                  Amazing run — you mastered every sequence!
+                </p>
+                <div class="result-stats">
+                  <div class="result-stat">
+                    <span class="result-stat__label">Final Score</span>
+                    <span class="result-stat__value" id="victoryScore">0</span>
+                  </div>
+                  <div class="result-stat">
+                    <span class="result-stat__label">Levels Done</span>
+                    <span class="result-stat__value" id="victoryLevels">5 / 5</span>
+                  </div>
+                  <div class="result-stat">
+                    <span class="result-stat__label">Best Score</span>
+                    <span class="result-stat__value result-stat__value--cyan" id="victoryBest">0</span>
+                  </div>
+                </div>
+                <div class="result-actions">
+                  <button type="button" class="play-button play-button--compact" id="victoryPlayAgainBtn">
+                    <span class="play-button__label">Play Again</span>
+                  </button>
+                  <button type="button" class="ghost-button" id="victoryLevelsBtn">
+                    Levels
+                  </button>
+                  <button type="button" class="ghost-button" id="victoryHomeBtn">
+                    Home
+                  </button>
+                </div>
               </div>
             </div>
           </div>
@@ -536,7 +598,7 @@
         <footer class="app-footer" role="contentinfo">
           <span class="footer-meta" id="canvasMetrics">Canvas: -- &times; --</span>
           <span class="footer-divider" aria-hidden="true"></span>
-          <span class="footer-meta" id="footerLevelInfo">v0.18.0 &middot; 5 Levels</span>
+          <span class="footer-meta" id="footerLevelInfo">v0.19.0 &middot; 5 Levels</span>
         </footer>
       </div>
     </section>

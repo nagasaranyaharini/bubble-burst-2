@@ -185,7 +185,19 @@
     replaySequenceBtn: null,
     gameOverBanner: null,
     gameOverStats: null,
+    gameOverScore: null,
+    gameOverLevels: null,
+    gameOverBest: null,
     tryAgainBtn: null,
+    gameOverLevelsBtn: null,
+    gameOverHomeBtn: null,
+    victoryBanner: null,
+    victoryScore: null,
+    victoryLevels: null,
+    victoryBest: null,
+    victoryPlayAgainBtn: null,
+    victoryLevelsBtn: null,
+    victoryHomeBtn: null,
     stageEyebrow: null,
     footerLevelInfo: null,
     frame: null,
@@ -343,7 +355,7 @@
     if (dom.footerLevelInfo) {
       const levelDef = levelRegistry.get(state.currentLevel);
       const levelLabel = levelDef ? levelDef.name : `Level ${state.currentLevel}`;
-      dom.footerLevelInfo.textContent = `v0.17.0 · ${levelLabel}`;
+      dom.footerLevelInfo.textContent = `v0.19.0 · ${levelLabel}`;
     }
   }
 
@@ -1864,6 +1876,10 @@
         dom.gameOverBanner.classList.add('is-hidden');
         dom.gameOverBanner.setAttribute('aria-hidden', 'true');
       }
+      if (dom.victoryBanner) {
+        dom.victoryBanner.classList.add('is-hidden');
+        dom.victoryBanner.setAttribute('aria-hidden', 'true');
+      }
 
       updateHud();
       setSceneHint(`Level ${levelDef.id}: Pop bubble ${state.sequence[0]} next`, 'neutral');
@@ -1876,15 +1892,83 @@
       this.resetSequence();
     },
 
+    animateCounter(el, targetValue) {
+      if (!el) return;
+      const target = Math.max(0, Math.round(targetValue));
+      const start = 0;
+      const duration = 520;
+      const startTime = performance.now();
+
+      const step = (now) => {
+        const t = Math.min(1, (now - startTime) / duration);
+        const eased = 1 - Math.pow(1 - t, 3);
+        el.textContent = String(Math.round(start + (target - start) * eased));
+        if (t < 1) {
+          window.requestAnimationFrame(step);
+        }
+      };
+      window.requestAnimationFrame(step);
+    },
+
+    spawnVictoryConfetti() {
+      const colors = ['#22d3ee', '#a855f7', '#f472b6', '#34d399', '#fbbf24', '#ffffff'];
+      const cx = state.playfield.x + state.playfield.width * 0.5;
+      const cy = state.playfield.y + state.playfield.height * 0.42;
+      for (let i = 0; i < 42; i++) {
+        const angle = (Math.PI * 2 * i) / 42 + (Math.random() - 0.5) * 0.3;
+        const speed = 90 + Math.random() * 190;
+        this.particles.push({
+          x: cx,
+          y: cy,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed - 40,
+          radius: 3 + Math.random() * 4,
+          color: colors[i % colors.length],
+          alpha: 1,
+        });
+      }
+    },
+
+    triggerVictoryScreen() {
+      state.isLevelComplete = true;
+      state.isTransitioning = true;
+      state.nextBubble = null;
+
+      if (dom.levelCompleteBanner) {
+        dom.levelCompleteBanner.classList.add('is-hidden');
+        dom.levelCompleteBanner.setAttribute('aria-hidden', 'true');
+      }
+
+      if (dom.victoryLevels) {
+        dom.victoryLevels.textContent = `${state.completedLevels.length} / ${CONFIG.totalLevels}`;
+      }
+      this.animateCounter(dom.victoryScore, state.score);
+      this.animateCounter(dom.victoryBest, state.bestScore);
+      this.spawnVictoryConfetti();
+
+      if (dom.victoryBanner) {
+        dom.victoryBanner.classList.remove('is-hidden');
+        dom.victoryBanner.setAttribute('aria-hidden', 'false');
+      }
+      setSceneHint('Victory! All 5 levels completed!', 'success');
+
+      window.setTimeout(() => {
+        state.isTransitioning = false;
+      }, 400);
+    },
+
     triggerGameOver() {
       state.isGameOver = true;
       state.isTransitioning = true;
       updateHud();
       setSceneHint('Game Over — out of lives!', 'warning');
 
-      if (dom.gameOverStats) {
-        dom.gameOverStats.textContent = `Score: ${state.score} · Level ${state.currentLevel} of ${CONFIG.totalLevels}`;
+      if (dom.gameOverLevels) {
+        dom.gameOverLevels.textContent = `${state.completedLevels.length} / ${CONFIG.totalLevels}`;
       }
+      this.animateCounter(dom.gameOverScore, state.score);
+      this.animateCounter(dom.gameOverBest, state.bestScore);
+
       if (dom.gameOverBanner) {
         dom.gameOverBanner.classList.remove('is-hidden');
         dom.gameOverBanner.setAttribute('aria-hidden', 'false');
@@ -2560,24 +2644,62 @@
     if (dom.continueLevelBtn) {
       dom.continueLevelBtn.addEventListener('click', () => {
         if (state.isTransitioning) return;
+        AudioManager.playClick();
         const nextLevelId = state.currentLevel + 1;
         if (nextLevelId <= CONFIG.totalLevels && levelRegistry.has(nextLevelId)) {
           BubbleScene.loadLevel(nextLevelId);
         } else {
-          showScreen('levels');
+          BubbleScene.triggerVictoryScreen();
         }
       });
     }
 
     if (dom.replaySequenceBtn) {
       dom.replaySequenceBtn.addEventListener('click', () => {
+        AudioManager.playClick();
         BubbleScene.resetSequence();
       });
     }
 
     if (dom.tryAgainBtn) {
       dom.tryAgainBtn.addEventListener('click', () => {
+        AudioManager.playClick();
         BubbleScene.startNewGame();
+      });
+    }
+
+    if (dom.gameOverLevelsBtn) {
+      dom.gameOverLevelsBtn.addEventListener('click', () => {
+        AudioManager.playClick();
+        showScreen('levels');
+      });
+    }
+
+    if (dom.gameOverHomeBtn) {
+      dom.gameOverHomeBtn.addEventListener('click', () => {
+        AudioManager.playClick();
+        showScreen('landing');
+      });
+    }
+
+    if (dom.victoryPlayAgainBtn) {
+      dom.victoryPlayAgainBtn.addEventListener('click', () => {
+        AudioManager.playClick();
+        BubbleScene.startNewGame();
+      });
+    }
+
+    if (dom.victoryLevelsBtn) {
+      dom.victoryLevelsBtn.addEventListener('click', () => {
+        AudioManager.playClick();
+        showScreen('levels');
+      });
+    }
+
+    if (dom.victoryHomeBtn) {
+      dom.victoryHomeBtn.addEventListener('click', () => {
+        AudioManager.playClick();
+        showScreen('landing');
       });
     }
 
@@ -2622,7 +2744,19 @@
     dom.replaySequenceBtn = document.getElementById('replaySequenceBtn');
     dom.gameOverBanner = document.getElementById('gameOverBanner');
     dom.gameOverStats = document.getElementById('gameOverStats');
+    dom.gameOverScore = document.getElementById('gameOverScore');
+    dom.gameOverLevels = document.getElementById('gameOverLevels');
+    dom.gameOverBest = document.getElementById('gameOverBest');
     dom.tryAgainBtn = document.getElementById('tryAgainBtn');
+    dom.gameOverLevelsBtn = document.getElementById('gameOverLevelsBtn');
+    dom.gameOverHomeBtn = document.getElementById('gameOverHomeBtn');
+    dom.victoryBanner = document.getElementById('victoryBanner');
+    dom.victoryScore = document.getElementById('victoryScore');
+    dom.victoryLevels = document.getElementById('victoryLevels');
+    dom.victoryBest = document.getElementById('victoryBest');
+    dom.victoryPlayAgainBtn = document.getElementById('victoryPlayAgainBtn');
+    dom.victoryLevelsBtn = document.getElementById('victoryLevelsBtn');
+    dom.victoryHomeBtn = document.getElementById('victoryHomeBtn');
     dom.stageEyebrow = document.getElementById('stageEyebrow');
     dom.footerLevelInfo = document.getElementById('footerLevelInfo');
     dom.frame = document.getElementById('canvasFrame');
