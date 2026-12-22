@@ -266,11 +266,11 @@
     }
 
     if (dom.stageEyebrow) {
-      dom.stageEyebrow.textContent = `Level ${state.currentLevel} of ${CONFIG.totalLevels} · Bubbles Ready`;
+      dom.stageEyebrow.textContent = `Level ${state.currentLevel} of ${CONFIG.totalLevels} · Bubbles In Motion`;
     }
 
     if (dom.footerLevelInfo) {
-      dom.footerLevelInfo.textContent = `v0.4.0 · ${CONFIG.totalLevels} Levels`;
+      dom.footerLevelInfo.textContent = `v0.5.0 · ${CONFIG.totalLevels} Levels`;
     }
   }
 
@@ -749,21 +749,30 @@
     }),
   ]);
 
+  let cachedBubbleFontFamily = 'system-ui, sans-serif';
+
   /**
    * Reusable Bubble sprite object.
-   * Prepared for future movement, collision detection, and popping.
+   * Phase 05: Continuous independent velocity and safe boundary bouncing.
+   * Prepared for future collision detection and popping (Phase 06+).
    */
   class Bubble {
-    constructor({ number, x, y, radius, palette }) {
+    constructor({ number, x, y, radius, palette, vx = 0, vy = 0 }) {
       this.number = number;
       this.x = x;
       this.y = y;
       this.radius = radius;
       this.palette = palette;
 
-      // Prepared physics / gameplay properties (unused in Phase 04)
-      this.vx = 0;
-      this.vy = 0;
+      // Independent velocity (pixels per second)
+      this.vx = vx;
+      this.vy = vy;
+
+      // Subtle visual float phase for fluid organic feel
+      this.floatPhase = Math.random() * Math.PI * 2;
+      this.floatSpeed = 1.4 + Math.random() * 1.1;
+
+      // Prepared gameplay properties (unused in Phase 05)
       this.scale = 1;
       this.opacity = 1;
       this.isHovered = false;
@@ -772,11 +781,72 @@
     }
 
     /**
-     * Per-frame update hook (movement & pop animations will be added in Phase 05+).
-     * @param {number} _dt Delta time in seconds.
+     * Per-frame movement update with strict boundary clamping and
+     * inward velocity reflection so bubbles never get stuck at edges.
+     *
+     * @param {number} dt Delta time in seconds (clamped).
+     * @param {{ x: number, y: number, width: number, height: number }} bounds
      */
-    update(_dt) {
-      // Intentionally stationary in Phase 04.
+    update(dt, bounds) {
+      if (this.isPopped || !this.isActive || !bounds) return;
+
+      this.floatPhase += this.floatSpeed * dt;
+
+      // Subtle breathing scale keeps motion lively without affecting bounds
+      this.scale = 1 + Math.sin(this.floatPhase) * 0.025;
+
+      // Move by independent horizontal & vertical velocity
+      this.x += this.vx * dt;
+      this.y += this.vy * dt;
+
+      const edgeMargin = 4;
+      const minX = bounds.x + this.radius + edgeMargin;
+      const maxX = bounds.x + bounds.width - this.radius - edgeMargin;
+      const minY = bounds.y + this.radius + edgeMargin;
+      const maxY = bounds.y + bounds.height - this.radius - edgeMargin - 18;
+
+      if (maxX > minX) {
+        if (this.x <= minX) {
+          this.x = minX;
+          this.vx = Math.abs(this.vx);
+        } else if (this.x >= maxX) {
+          this.x = maxX;
+          this.vx = -Math.abs(this.vx);
+        }
+      } else {
+        this.x = bounds.x + bounds.width * 0.5;
+      }
+
+      if (maxY > minY) {
+        if (this.y <= minY) {
+          this.y = minY;
+          this.vy = Math.abs(this.vy);
+        } else if (this.y >= maxY) {
+          this.y = maxY;
+          this.vy = -Math.abs(this.vy);
+        }
+      } else {
+        this.y = bounds.y + bounds.height * 0.5;
+      }
+    }
+
+    /**
+     * Clamps the bubble inside updated bounds after a screen resize.
+     */
+    clampToBounds(bounds, newRadius) {
+      this.radius = newRadius;
+      const edgeMargin = 4;
+      const minX = bounds.x + this.radius + edgeMargin;
+      const maxX = bounds.x + bounds.width - this.radius - edgeMargin;
+      const minY = bounds.y + this.radius + edgeMargin;
+      const maxY = bounds.y + bounds.height - this.radius - edgeMargin - 18;
+
+      this.x = maxX > minX
+        ? Math.min(maxX, Math.max(minX, this.x))
+        : bounds.x + bounds.width * 0.5;
+      this.y = maxY > minY
+        ? Math.min(maxY, Math.max(minY, this.y))
+        : bounds.y + bounds.height * 0.5;
     }
 
     /**
@@ -891,11 +961,9 @@
       ctx.arc(-r * 0.14, -r * 0.56, Math.max(1.8, r * 0.07), 0, Math.PI * 2);
       ctx.fill();
 
-      // 7. Clear centered bubble number
+      // 7. Clear centered bubble number (uses cached font family)
       const fontSize = Math.round(Math.max(16, r * 0.84));
-      ctx.font = `800 ${fontSize}px ${getComputedStyle(document.documentElement)
-        .getPropertyValue('--font-sans')
-        .trim() || 'system-ui, sans-serif'}`;
+      ctx.font = `800 ${fontSize}px ${cachedBubbleFontFamily}`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.lineWidth = Math.max(2, r * 0.09);
@@ -919,12 +987,20 @@
   }
 
   /**
+   * Computes a consistent, responsive speed scale based on playfield size.
+   */
+  function computeBaseSpeed(bounds) {
+    const minSide = Math.min(bounds.width, bounds.height);
+    return Math.min(92, Math.max(46, minSide * 0.145));
+  }
+
+  /**
    * Places the 5 numbered bubbles randomly within safe canvas boundaries
-   * without overlapping. Falls back to an even non-overlapping layout if
-   * random placement runs out of attempts on very compact screens.
+   * without overlapping, each with a unique velocity speed and direction.
    */
   function createNonOverlappingBubbles(count, bounds) {
     const radius = computeBubbleRadius(bounds);
+    const baseSpeed = computeBaseSpeed(bounds);
     const edgeMargin = Math.max(10, radius * 0.25);
     const gap = Math.max(14, radius * 0.45);
 
@@ -936,8 +1012,17 @@
     const hasValidRange = maxX > minX && maxY > minY;
     const bubbles = [];
 
+    // Spread initial directions evenly around the circle with variation
+    const baseAngleOffset = Math.random() * Math.PI * 2;
+
     for (let i = 0; i < count; i++) {
       const palette = BUBBLE_PALETTE[i % BUBBLE_PALETTE.length];
+      const speedFactor = 0.78 + i * 0.14 + Math.random() * 0.16;
+      const angle = baseAngleOffset + (i * Math.PI * 2) / count + (Math.random() - 0.5) * 0.55;
+      const speed = baseSpeed * speedFactor;
+      const vx = Math.cos(angle) * speed;
+      const vy = Math.sin(angle) * speed;
+
       let placed = null;
 
       if (hasValidRange) {
@@ -951,6 +1036,8 @@
             y,
             radius,
             palette,
+            vx,
+            vy,
           });
 
           const overlaps = bubbles.some((b) => candidate.intersects(b, gap));
@@ -962,7 +1049,6 @@
       }
 
       if (!placed) {
-        // Safe fallback: evenly spaced row/arc inside bounds
         const t = count > 1 ? i / (count - 1) : 0.5;
         const safeSpanX = Math.max(0, bounds.width - radius * 2 - edgeMargin * 2);
         const fx = bounds.x + radius + edgeMargin + safeSpanX * t;
@@ -973,6 +1059,8 @@
           y: fy,
           radius,
           palette,
+          vx,
+          vy,
         });
       }
 
@@ -983,19 +1071,21 @@
   }
 
   /**
-   * Separate scene module responsible for the 5 bubble sprites.
+   * Separate scene module responsible for the 5 moving bubble sprites.
    * Plugs cleanly into the existing main loop without coupling rendering logic.
    */
   const BubbleScene = {
     bubbles: [],
-    lastSizeKey: '',
 
     ensureLayout(bounds) {
       if (!bounds || bounds.width < 1 || bounds.height < 1) return;
-      const sizeKey = `${Math.round(bounds.width)}x${Math.round(bounds.height)}`;
-      if (this.bubbles.length !== 5 || this.lastSizeKey !== sizeKey) {
+      if (this.bubbles.length !== 5) {
         this.bubbles = createNonOverlappingBubbles(5, bounds);
-        this.lastSizeKey = sizeKey;
+      } else {
+        const newRadius = computeBubbleRadius(bounds);
+        for (let i = 0; i < this.bubbles.length; i++) {
+          this.bubbles[i].clampToBounds(bounds, newRadius);
+        }
       }
     },
 
@@ -1005,7 +1095,6 @@
 
     unmount() {
       this.bubbles = [];
-      this.lastSizeKey = '';
     },
 
     onResize(_viewport, playfield) {
@@ -1014,9 +1103,10 @@
       }
     },
 
-    update(dt) {
+    update(dt, context) {
+      if (!isAmbientMotionActive()) return;
       for (let i = 0; i < this.bubbles.length; i++) {
-        this.bubbles[i].update(dt);
+        this.bubbles[i].update(dt, context.playfield);
       }
     },
 
@@ -1315,6 +1405,12 @@
       console.error('[BubbleBurst] 2D Canvas context could not be initialized.');
       return;
     }
+
+    // Cache CSS font family once to avoid per-frame layout style lookups
+    cachedBubbleFontFamily =
+      getComputedStyle(document.documentElement)
+        .getPropertyValue('--font-sans')
+        .trim() || 'system-ui, sans-serif';
 
     // Ensure landing is first screen and canvas stays hidden until start
     dom.canvas.hidden = true;
