@@ -58,6 +58,7 @@
     // Phase 09–11 sequence, score & lives state (prepared for 5 levels)
     score: 0,
     currentLevel: 1,
+    unlockedLevel: 1,
     lives: CONFIG.initialLives,
     maxLives: CONFIG.initialLives,
     mistakes: 0,
@@ -309,7 +310,7 @@
     if (dom.footerLevelInfo) {
       const levelDef = levelRegistry.get(state.currentLevel);
       const levelLabel = levelDef ? levelDef.name : `Level ${state.currentLevel}`;
-      dom.footerLevelInfo.textContent = `v0.12.0 · ${levelLabel}`;
+      dom.footerLevelInfo.textContent = `v0.13.0 · ${levelLabel}`;
     }
   }
 
@@ -990,13 +991,21 @@
   })();
 
   /* -------------------------------------------------------------------------
-   * 8a-5. Phase 12 — Level 1 Configuration (Reusable for Levels 2–5)
+   * 8a-5. Phase 12–13 — Level Configurations (Reusable for Levels 1–5)
    * ---------------------------------------------------------------------- */
   const LEVEL_1 = Object.freeze({
     id: 1,
     name: 'Warm Up',
     sequence: [1, 2, 3, 4, 5],
     speedMultiplier: 0.72, // Slow, beginner-friendly pace
+    bonusPoints: CONFIG.sequenceBonusPoints,
+  });
+
+  const LEVEL_2 = Object.freeze({
+    id: 2,
+    name: 'Picking Up Pace',
+    sequence: [1, 2, 3, 4, 5, 6],
+    speedMultiplier: 1.08, // Faster than Level 1 with 6 bubbles
     bonusPoints: CONFIG.sequenceBonusPoints,
   });
 
@@ -1055,6 +1064,16 @@
       glow: 'rgba(52, 211, 153, 0.4)',
       rim: 'rgba(209, 250, 229, 0.72)',
       reflection: 'rgba(110, 231, 183, 0.34)',
+    }),
+    Object.freeze({
+      name: 'indigo',
+      highlight: '#e0e7ff',
+      core: '#818cf8',
+      mid: '#6366f1',
+      deep: '#312e81',
+      glow: 'rgba(99, 102, 241, 0.44)',
+      rim: 'rgba(224, 231, 255, 0.72)',
+      reflection: 'rgba(165, 180, 252, 0.34)',
     }),
   ]);
 
@@ -1539,10 +1558,28 @@
       }
     },
 
+    loadLevel(levelNumber) {
+      const levelDef = levelRegistry.get(levelNumber);
+      if (!levelDef) return false;
+      state.currentLevel = levelDef.id;
+      this.resetSequence();
+      if (dom.replaySequenceBtn) {
+        dom.replaySequenceBtn.textContent = `Replay Level ${levelDef.id}`;
+      }
+      return true;
+    },
+
     triggerLevelComplete() {
       state.isLevelComplete = true;
       state.isTransitioning = true;
       state.nextBubble = null;
+
+      if (state.currentLevel < CONFIG.totalLevels) {
+        state.unlockedLevel = Math.max(
+          state.unlockedLevel,
+          state.currentLevel + 1
+        );
+      }
 
       const bonusAwarded = ScoreManager.awardSequenceBonus(state.currentLevel);
       if (bonusAwarded) {
@@ -1558,7 +1595,7 @@
       setSceneHint(
         bonusAwarded
           ? `Sequence complete! +${CONFIG.sequenceBonusPoints} bonus`
-          : 'All 5 bubbles popped in order!',
+          : `All ${state.sequence.length} bubbles popped in order!`,
         'success'
       );
 
@@ -2069,7 +2106,12 @@
     if (dom.continueLevelBtn) {
       dom.continueLevelBtn.addEventListener('click', () => {
         if (state.isTransitioning) return;
-        setSceneHint('Level 2 is ready for the next phase!', 'neutral');
+        const nextLevelId = state.currentLevel + 1;
+        if (levelRegistry.has(nextLevelId)) {
+          BubbleScene.loadLevel(nextLevelId);
+        } else {
+          setSceneHint(`Level ${nextLevelId} unlocked — coming in the next phase!`, 'neutral');
+        }
       });
     }
 
@@ -2150,6 +2192,7 @@
     syncMotionUI();
     syncFullscreenButton();
     registerLevel(1, LEVEL_1);
+    registerLevel(2, LEVEL_2);
     updateHud();
     setActiveModule(BubbleScene);
     bindEvents();
