@@ -310,7 +310,7 @@
     if (dom.footerLevelInfo) {
       const levelDef = levelRegistry.get(state.currentLevel);
       const levelLabel = levelDef ? levelDef.name : `Level ${state.currentLevel}`;
-      dom.footerLevelInfo.textContent = `v0.15.0 · ${levelLabel}`;
+      dom.footerLevelInfo.textContent = `v0.16.0 · ${levelLabel}`;
     }
   }
 
@@ -1025,6 +1025,14 @@
     bonusPoints: CONFIG.sequenceBonusPoints,
   });
 
+  const LEVEL_5 = Object.freeze({
+    id: 5,
+    name: 'Grand Finale',
+    sequence: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+    speedMultiplier: 2.15, // Highest speed across all 5 levels
+    bonusPoints: CONFIG.sequenceBonusPoints,
+  });
+
   /* -------------------------------------------------------------------------
    * 8b. Phase 04–05 — Bubble Sprite Class & Scene Module
    *     Kept separate from the main game loop via setActiveModule().
@@ -1110,6 +1118,26 @@
       glow: 'rgba(56, 189, 248, 0.44)',
       rim: 'rgba(224, 242, 254, 0.72)',
       reflection: 'rgba(125, 211, 252, 0.34)',
+    }),
+    Object.freeze({
+      name: 'fuchsia',
+      highlight: '#fae8ff',
+      core: '#e879f9',
+      mid: '#c026d3',
+      deep: '#701a75',
+      glow: 'rgba(232, 121, 249, 0.44)',
+      rim: 'rgba(250, 232, 255, 0.72)',
+      reflection: 'rgba(240, 171, 252, 0.34)',
+    }),
+    Object.freeze({
+      name: 'lime',
+      highlight: '#ecfccb',
+      core: '#a3e635',
+      mid: '#65a30d',
+      deep: '#365314',
+      glow: 'rgba(163, 230, 53, 0.4)',
+      rim: 'rgba(236, 252, 203, 0.72)',
+      reflection: 'rgba(190, 242, 100, 0.34)',
     }),
   ]);
 
@@ -1636,14 +1664,27 @@
       );
 
       const levelDef = levelRegistry.get(state.currentLevel) || LEVEL_1;
+      const isFinalLevel = levelDef.id >= CONFIG.totalLevels;
       if (dom.completeEyebrow) {
-        dom.completeEyebrow.textContent = `Level ${levelDef.id} Complete`;
+        dom.completeEyebrow.textContent = isFinalLevel
+          ? 'All 5 Levels Complete'
+          : `Level ${levelDef.id} Complete`;
       }
       if (dom.completeTitle) {
-        dom.completeTitle.textContent = `${levelDef.name} Cleared!`;
+        dom.completeTitle.textContent = isFinalLevel
+          ? 'Victory!'
+          : `${levelDef.name} Cleared!`;
       }
       if (dom.completeStats) {
-        dom.completeStats.textContent = `Score: ${state.score} · +${CONFIG.sequenceBonusPoints} Bonus Awarded`;
+        dom.completeStats.textContent = isFinalLevel
+          ? `Final Score: ${state.score} · +${CONFIG.sequenceBonusPoints} Finale Bonus`
+          : `Score: ${state.score} · +${CONFIG.sequenceBonusPoints} Bonus Awarded`;
+      }
+      if (dom.continueLevelBtn) {
+        const label = dom.continueLevelBtn.querySelector('.play-button__label');
+        if (label) {
+          label.textContent = isFinalLevel ? 'Finish' : 'Continue';
+        }
       }
       if (dom.levelCompleteBanner) {
         dom.levelCompleteBanner.classList.remove('is-hidden');
@@ -2143,10 +2184,10 @@
       dom.continueLevelBtn.addEventListener('click', () => {
         if (state.isTransitioning) return;
         const nextLevelId = state.currentLevel + 1;
-        if (levelRegistry.has(nextLevelId)) {
+        if (nextLevelId <= CONFIG.totalLevels && levelRegistry.has(nextLevelId)) {
           BubbleScene.loadLevel(nextLevelId);
         } else {
-          setSceneHint(`Level ${nextLevelId} unlocked — coming in the next phase!`, 'neutral');
+          setSceneHint('All 5 levels conquered! Final results ready for next phase.', 'success');
         }
       });
     }
@@ -2231,6 +2272,7 @@
     registerLevel(2, LEVEL_2);
     registerLevel(3, LEVEL_3);
     registerLevel(4, LEVEL_4);
+    registerLevel(5, LEVEL_5);
     updateHud();
     setActiveModule(BubbleScene);
     bindEvents();
