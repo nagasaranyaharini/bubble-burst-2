@@ -266,11 +266,11 @@
     }
 
     if (dom.stageEyebrow) {
-      dom.stageEyebrow.textContent = `Level ${state.currentLevel} of ${CONFIG.totalLevels} · Bubbles In Motion`;
+      dom.stageEyebrow.textContent = `Level ${state.currentLevel} of ${CONFIG.totalLevels} · Wall Collisions Active`;
     }
 
     if (dom.footerLevelInfo) {
-      dom.footerLevelInfo.textContent = `v0.5.0 · ${CONFIG.totalLevels} Levels`;
+      dom.footerLevelInfo.textContent = `v0.6.0 · ${CONFIG.totalLevels} Levels`;
     }
   }
 
@@ -692,9 +692,77 @@
   };
 
   /* -------------------------------------------------------------------------
-   * 8b. Phase 04 — Bubble Sprite Class & Scene Module
+   * 8a. Phase 06 — Reusable Wall Collision Detection Module
+   *     Kept separate from rendering logic so future phases can hook audio,
+   *     particles, or gameplay rules into wall bounce events.
+   * ---------------------------------------------------------------------- */
+  const WallCollision = Object.freeze({
+    /**
+     * Resolves a single bubble's collision against all 4 playfield edges
+     * using the bubble's effective radius (accounting for breathing scale).
+     *
+     * @param {Bubble} bubble
+     * @param {{ x: number, y: number, width: number, height: number }} bounds
+     * @returns {{ hitLeft: boolean, hitRight: boolean, hitTop: boolean, hitBottom: boolean, collided: boolean }}
+     */
+    resolve(bubble, bounds) {
+      const result = {
+        hitLeft: false,
+        hitRight: false,
+        hitTop: false,
+        hitBottom: false,
+        collided: false,
+      };
+
+      if (!bubble || !bounds || bubble.isPopped || !bubble.isActive) {
+        return result;
+      }
+
+      const effectiveRadius = bubble.radius * Math.max(1, bubble.scale || 1);
+      const edgeMargin = 4;
+      const minX = bounds.x + effectiveRadius + edgeMargin;
+      const maxX = bounds.x + bounds.width - effectiveRadius - edgeMargin;
+      const minY = bounds.y + effectiveRadius + edgeMargin;
+      const maxY = bounds.y + bounds.height - effectiveRadius - edgeMargin - 18;
+
+      if (maxX > minX) {
+        if (bubble.x <= minX) {
+          bubble.x = minX;
+          bubble.vx = Math.abs(bubble.vx);
+          result.hitLeft = true;
+        } else if (bubble.x >= maxX) {
+          bubble.x = maxX;
+          bubble.vx = -Math.abs(bubble.vx);
+          result.hitRight = true;
+        }
+      } else {
+        bubble.x = bounds.x + bounds.width * 0.5;
+      }
+
+      if (maxY > minY) {
+        if (bubble.y <= minY) {
+          bubble.y = minY;
+          bubble.vy = Math.abs(bubble.vy);
+          result.hitTop = true;
+        } else if (bubble.y >= maxY) {
+          bubble.y = maxY;
+          bubble.vy = -Math.abs(bubble.vy);
+          result.hitBottom = true;
+        }
+      } else {
+        bubble.y = bounds.y + bounds.height * 0.5;
+      }
+
+      result.collided =
+        result.hitLeft || result.hitRight || result.hitTop || result.hitBottom;
+      return result;
+    },
+  });
+
+  /* -------------------------------------------------------------------------
+   * 8b. Phase 04–05 — Bubble Sprite Class & Scene Module
    *     Kept separate from the main game loop via setActiveModule().
-   *     No movement or popping mechanics implemented yet.
+   *     No player popping or bubble-to-bubble collision implemented yet.
    * ---------------------------------------------------------------------- */
   const BUBBLE_PALETTE = Object.freeze([
     Object.freeze({
@@ -781,14 +849,23 @@
     }
 
     /**
-     * Per-frame movement update with strict boundary clamping and
-     * inward velocity reflection so bubbles never get stuck at edges.
+     * Per-frame movement update.
+     * Wall collision resolution is delegated to WallCollision.resolve().
      *
      * @param {number} dt Delta time in seconds (clamped).
      * @param {{ x: number, y: number, width: number, height: number }} bounds
+     * @returns {{ hitLeft: boolean, hitRight: boolean, hitTop: boolean, hitBottom: boolean, collided: boolean }}
      */
     update(dt, bounds) {
-      if (this.isPopped || !this.isActive || !bounds) return;
+      if (this.isPopped || !this.isActive || !bounds) {
+        return {
+          hitLeft: false,
+          hitRight: false,
+          hitTop: false,
+          hitBottom: false,
+          collided: false,
+        };
+      }
 
       this.floatPhase += this.floatSpeed * dt;
 
@@ -799,35 +876,7 @@
       this.x += this.vx * dt;
       this.y += this.vy * dt;
 
-      const edgeMargin = 4;
-      const minX = bounds.x + this.radius + edgeMargin;
-      const maxX = bounds.x + bounds.width - this.radius - edgeMargin;
-      const minY = bounds.y + this.radius + edgeMargin;
-      const maxY = bounds.y + bounds.height - this.radius - edgeMargin - 18;
-
-      if (maxX > minX) {
-        if (this.x <= minX) {
-          this.x = minX;
-          this.vx = Math.abs(this.vx);
-        } else if (this.x >= maxX) {
-          this.x = maxX;
-          this.vx = -Math.abs(this.vx);
-        }
-      } else {
-        this.x = bounds.x + bounds.width * 0.5;
-      }
-
-      if (maxY > minY) {
-        if (this.y <= minY) {
-          this.y = minY;
-          this.vy = Math.abs(this.vy);
-        } else if (this.y >= maxY) {
-          this.y = maxY;
-          this.vy = -Math.abs(this.vy);
-        }
-      } else {
-        this.y = bounds.y + bounds.height * 0.5;
-      }
+      return WallCollision.resolve(this, bounds);
     }
 
     /**
@@ -1432,6 +1481,7 @@
   window.BubbleBurst = Object.freeze({
     config: CONFIG,
     Bubble,
+    WallCollision,
     getBubbles: () => BubbleScene.bubbles.slice(),
     showScreen,
     screenToCanvas,
