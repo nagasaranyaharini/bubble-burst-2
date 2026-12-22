@@ -266,11 +266,11 @@
     }
 
     if (dom.stageEyebrow) {
-      dom.stageEyebrow.textContent = `Level ${state.currentLevel} of ${CONFIG.totalLevels} · Wall Collisions Active`;
+      dom.stageEyebrow.textContent = `Level ${state.currentLevel} of ${CONFIG.totalLevels} · Tap or Click a Bubble`;
     }
 
     if (dom.footerLevelInfo) {
-      dom.footerLevelInfo.textContent = `v0.6.0 · ${CONFIG.totalLevels} Levels`;
+      dom.footerLevelInfo.textContent = `v0.7.0 · ${CONFIG.totalLevels} Levels`;
     }
   }
 
@@ -840,10 +840,12 @@
       this.floatPhase = Math.random() * Math.PI * 2;
       this.floatSpeed = 1.4 + Math.random() * 1.1;
 
-      // Prepared gameplay properties (unused in Phase 05)
+      // Prepared gameplay properties (Phase 07 adds hover & selection feedback)
       this.scale = 1;
       this.opacity = 1;
       this.isHovered = false;
+      this.isSelected = false;
+      this.selectPulse = 0; // Decays 1 -> 0 for smooth click/touch feedback
       this.isPopped = false;
       this.isActive = true;
     }
@@ -869,8 +871,15 @@
 
       this.floatPhase += this.floatSpeed * dt;
 
-      // Subtle breathing scale keeps motion lively without affecting bounds
-      this.scale = 1 + Math.sin(this.floatPhase) * 0.025;
+      if (this.selectPulse > 0) {
+        this.selectPulse = Math.max(0, this.selectPulse - dt * 2.8);
+      }
+
+      // Subtle breathing scale + hover/selection feedback boost
+      const breathe = Math.sin(this.floatPhase) * 0.025;
+      const hoverBoost = this.isHovered ? 0.05 : 0;
+      const pulseBoost = Math.sin(this.selectPulse * Math.PI) * 0.12;
+      this.scale = 1 + breathe + hoverBoost + pulseBoost;
 
       // Move by independent horizontal & vertical velocity
       this.x += this.vx * dt;
@@ -989,6 +998,25 @@
       ctx.strokeStyle = palette.rim;
       ctx.lineWidth = Math.max(1.2, r * 0.045);
       ctx.stroke();
+
+      // 4b. Subtle hover / selection highlight ring (Phase 07)
+      if (this.isHovered || this.isSelected || this.selectPulse > 0) {
+        const ringAlpha = this.isSelected
+          ? 0.85
+          : Math.max(this.isHovered ? 0.45 : 0, this.selectPulse * 0.9);
+        const ringRadius = r + 5 + (1 - this.selectPulse) * (this.selectPulse > 0 ? 10 : 0);
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(0, 0, ringRadius, 0, Math.PI * 2);
+        ctx.strokeStyle = this.isSelected
+          ? `rgba(255, 255, 255, ${ringAlpha.toFixed(3)})`
+          : `rgba(34, 211, 238, ${ringAlpha.toFixed(3)})`;
+        ctx.lineWidth = this.isSelected ? 2.5 : 2;
+        ctx.shadowColor = palette.glow;
+        ctx.shadowBlur = 14;
+        ctx.stroke();
+        ctx.restore();
+      }
 
       // 5. Primary specular highlight oval (top-left)
       ctx.save();
@@ -1120,11 +1148,14 @@
   }
 
   /**
-   * Separate scene module responsible for the 5 moving bubble sprites.
+   * Separate scene module responsible for the 5 moving bubble sprites
+   * and lightweight pointer interaction feedback (hover, selection, ripples).
    * Plugs cleanly into the existing main loop without coupling rendering logic.
    */
   const BubbleScene = {
     bubbles: [],
+    ripples: [],
+    selectedBubble: null,
 
     ensureLayout(bounds) {
       if (!bounds || bounds.width < 1 || bounds.height < 1) return;
@@ -1138,12 +1169,74 @@
       }
     },
 
+    findBubbleAt(x, y) {
+      // Iterate backwards so visually topmost bubble is selected first
+      for (let i = this.bubbles.length - 1; i >= 0; i--) {
+        const bubble = this.bubbles[i];
+        if (!bubble.isPopped && bubble.isActive && bubble.containsPoint(x, y)) {
+          return bubble;
+        }
+      }
+      return null;
+    },
+
+    updateHover(x, y, inside) {
+      let hovered = null;
+      if (inside) {
+        hovered = this.findBubbleAt(x, y);
+      }
+      for (let i = 0; i < this.bubbles.length; i++) {
+        this.bubbles[i].isHovered = this.bubbles[i] === hovered;
+      }
+      if (dom.canvas) {
+        dom.canvas.style.cursor = hovered ? 'pointer' : 'default';
+      }
+      return hovered;
+    },
+
+    selectBubbleAt(x, y) {
+      const target = this.findBubbleAt(x, y);
+
+      for (let i = 0; i < this.bubbles.length; i++) {
+        this.bubbles[i].isSelected = this.bubbles[i] === target;
+      }
+      this.selectedBubble = target;
+
+      if (target) {
+        target.selectPulse = 1;
+        this.spawnRipple(x, y, target.palette.core);
+        if (dom.stageEyebrow) {
+          dom.stageEyebrow.textContent = `Level ${state.currentLevel} of ${CONFIG.totalLevels} · Selected Bubble ${target.number}`;
+        }
+      } else {
+        this.spawnRipple(x, y, 'rgba(34, 211, 238, 0.55)');
+        if (dom.stageEyebrow) {
+          dom.stageEyebrow.textContent = `Level ${state.currentLevel} of ${CONFIG.totalLevels} · Tap or Click a Bubble`;
+        }
+      }
+
+      return target;
+    },
+
+    spawnRipple(x, y, color) {
+      this.ripples.push({
+        x,
+        y,
+        color,
+        radius: 6,
+        maxRadius: 38,
+        alpha: 0.72,
+      });
+    },
+
     mount(context) {
       this.ensureLayout(context.playfield);
     },
 
     unmount() {
       this.bubbles = [];
+      this.ripples = [];
+      this.selectedBubble = null;
     },
 
     onResize(_viewport, playfield) {
@@ -1153,7 +1246,26 @@
     },
 
     update(dt, context) {
-      if (!isAmbientMotionActive()) return;
+      // Always decay selection ripples & pulses smoothly even when motion paused
+      for (let i = this.ripples.length - 1; i >= 0; i--) {
+        const ripple = this.ripples[i];
+        ripple.radius += dt * 115;
+        ripple.alpha -= dt * 1.9;
+        if (ripple.alpha <= 0 || ripple.radius >= ripple.maxRadius) {
+          this.ripples.splice(i, 1);
+        }
+      }
+
+      if (!isAmbientMotionActive()) {
+        for (let i = 0; i < this.bubbles.length; i++) {
+          const b = this.bubbles[i];
+          if (b.selectPulse > 0) {
+            b.selectPulse = Math.max(0, b.selectPulse - dt * 2.8);
+          }
+        }
+        return;
+      }
+
       for (let i = 0; i < this.bubbles.length; i++) {
         this.bubbles[i].update(dt, context.playfield);
       }
@@ -1163,8 +1275,24 @@
       if (this.bubbles.length === 0) {
         this.ensureLayout(context.playfield);
       }
+
       for (let i = 0; i < this.bubbles.length; i++) {
         this.bubbles[i].draw(ctx);
+      }
+
+      // Render smooth tap/click ripple feedback on top
+      if (this.ripples.length > 0) {
+        ctx.save();
+        for (let i = 0; i < this.ripples.length; i++) {
+          const ripple = this.ripples[i];
+          ctx.beginPath();
+          ctx.arc(ripple.x, ripple.y, ripple.radius, 0, Math.PI * 2);
+          ctx.strokeStyle = ripple.color;
+          ctx.globalAlpha = Math.max(0, ripple.alpha);
+          ctx.lineWidth = 2;
+          ctx.stroke();
+        }
+        ctx.restore();
       }
     },
   };
@@ -1206,35 +1334,69 @@
   }
 
   /* -------------------------------------------------------------------------
-   * 10. Pointer Events (Mouse & Touch Scaling Ready for Gameplay)
+   * 10. Pointer Events (Reusable Mouse & Touch Handling, Single-Tap Safe)
    * ---------------------------------------------------------------------- */
+  let activePointerId = null;
+
   function updatePointerFromEvent(event) {
     const coords = screenToCanvas(event.clientX, event.clientY);
     pointer.x = coords.x;
     pointer.y = coords.y;
     pointer.inside = coords.inside;
     pointer.type = event.pointerType || 'mouse';
+    return coords;
+  }
+
+  function handlePointerMove(event) {
+    const coords = updatePointerFromEvent(event);
+    if (state.screen === 'game' && pointer.type === 'mouse') {
+      BubbleScene.updateHover(coords.x, coords.y, coords.inside);
+    }
+  }
+
+  function handlePointerDown(event) {
+    if (state.screen !== 'game') return;
+
+    // Prevent accidental page scroll/zoom & ignore secondary simultaneous touches
+    if (event.cancelable) {
+      event.preventDefault();
+    }
+    if (event.pointerType === 'mouse' && event.button !== 0) return;
+    if (activePointerId !== null) return;
+
+    activePointerId = event.pointerId;
+    const coords = updatePointerFromEvent(event);
+    pointer.isDown = true;
+
+    if (coords.inside) {
+      BubbleScene.selectBubbleAt(coords.x, coords.y);
+    }
+  }
+
+  function handlePointerEnd(event) {
+    if (event.pointerId === activePointerId) {
+      activePointerId = null;
+      pointer.isDown = false;
+    }
+    updatePointerFromEvent(event);
+    if (event.pointerType !== 'mouse') {
+      BubbleScene.updateHover(0, 0, false);
+    }
+  }
+
+  function handlePointerLeave() {
+    pointer.inside = false;
+    BubbleScene.updateHover(0, 0, false);
   }
 
   function bindPointerEvents() {
     if (!dom.canvas) return;
 
-    dom.canvas.addEventListener('pointermove', updatePointerFromEvent);
-    dom.canvas.addEventListener('pointerdown', (event) => {
-      updatePointerFromEvent(event);
-      pointer.isDown = true;
-    });
-    dom.canvas.addEventListener('pointerup', (event) => {
-      updatePointerFromEvent(event);
-      pointer.isDown = false;
-    });
-    dom.canvas.addEventListener('pointerleave', () => {
-      pointer.inside = false;
-    });
-    dom.canvas.addEventListener('pointercancel', () => {
-      pointer.inside = false;
-      pointer.isDown = false;
-    });
+    dom.canvas.addEventListener('pointermove', handlePointerMove);
+    dom.canvas.addEventListener('pointerdown', handlePointerDown);
+    dom.canvas.addEventListener('pointerup', handlePointerEnd);
+    dom.canvas.addEventListener('pointercancel', handlePointerEnd);
+    dom.canvas.addEventListener('pointerleave', handlePointerLeave);
   }
 
   /* -------------------------------------------------------------------------
