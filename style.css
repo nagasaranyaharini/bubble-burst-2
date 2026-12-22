@@ -845,6 +845,28 @@ button {
 
 .hud-card--score .hud-value {
   color: var(--accent-cyan);
+  display: inline-block;
+  transition: color 180ms ease;
+}
+
+.hud-card--score .hud-value.is-bumped {
+  animation: scoreBump 340ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes scoreBump {
+  0% {
+    transform: scale(1);
+    text-shadow: 0 0 0 rgba(34, 211, 238, 0);
+  }
+  38% {
+    transform: scale(1.24);
+    text-shadow: 0 0 16px rgba(34, 211, 238, 0.85);
+    color: #cffafe;
+  }
+  100% {
+    transform: scale(1);
+    text-shadow: 0 0 0 rgba(34, 211, 238, 0);
+  }
 }
 
 .hud-card--level .hud-value {

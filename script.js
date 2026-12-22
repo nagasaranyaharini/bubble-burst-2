@@ -21,6 +21,8 @@
     gridSpacing: 52,
     totalLevels: 5,
     initialLives: 3,
+    pointsPerPop: 10,
+    sequenceBonusPoints: 50,
     screenTransitionMs: 420,
     starDensityDivisor: 14000,
     minStars: 38,
@@ -293,7 +295,7 @@
     }
 
     if (dom.footerLevelInfo) {
-      dom.footerLevelInfo.textContent = `v0.9.0 · ${CONFIG.totalLevels} Levels`;
+      dom.footerLevelInfo.textContent = `v0.10.0 · ${CONFIG.totalLevels} Levels`;
     }
   }
 
@@ -859,6 +861,65 @@
   });
 
   /* -------------------------------------------------------------------------
+   * 8a-3. Phase 10 — Centralized Score Management System
+   *       Kept separate from movement and collision code.
+   *       Guarantees each bubble pop and level bonus can only score once.
+   * ---------------------------------------------------------------------- */
+  const ScoreManager = (() => {
+    const scoredPops = new Set();
+    const awardedLevelBonuses = new Set();
+
+    function triggerScoreBump() {
+      if (!dom.hudScore) return;
+      dom.hudScore.classList.remove('is-bumped');
+      void dom.hudScore.offsetWidth;
+      dom.hudScore.classList.add('is-bumped');
+    }
+
+    function addPoints(points) {
+      if (!Number.isFinite(points) || points <= 0) return state.score;
+      state.score += Math.round(points);
+      updateHud();
+      triggerScoreBump();
+      return state.score;
+    }
+
+    return Object.freeze({
+      getScore: () => state.score,
+
+      awardPop(levelNumber, bubbleNumber) {
+        const key = `${levelNumber}:${bubbleNumber}`;
+        if (scoredPops.has(key)) return false;
+        scoredPops.add(key);
+        addPoints(CONFIG.pointsPerPop);
+        return true;
+      },
+
+      awardSequenceBonus(levelNumber) {
+        if (awardedLevelBonuses.has(levelNumber)) return false;
+        awardedLevelBonuses.add(levelNumber);
+        addPoints(CONFIG.sequenceBonusPoints);
+        return true;
+      },
+
+      clearLevelPopLocks(levelNumber) {
+        for (const key of Array.from(scoredPops)) {
+          if (key.startsWith(`${levelNumber}:`)) {
+            scoredPops.delete(key);
+          }
+        }
+      },
+
+      reset() {
+        scoredPops.clear();
+        awardedLevelBonuses.clear();
+        state.score = 0;
+        updateHud();
+      },
+    });
+  })();
+
+  /* -------------------------------------------------------------------------
    * 8b. Phase 04–05 — Bubble Sprite Class & Scene Module
    *     Kept separate from the main game loop via setActiveModule().
    *     No player popping or bubble-to-bubble collision implemented yet.
@@ -1274,6 +1335,7 @@
     bubbles: [],
     ripples: [],
     particles: [],
+    floatingTexts: [],
     selectedBubble: null,
 
     ensureLayout(bounds) {
@@ -1296,6 +1358,8 @@
       this.selectedBubble = null;
       this.particles = [];
       this.ripples = [];
+      this.floatingTexts = [];
+      ScoreManager.clearLevelPopLocks(state.currentLevel);
       this.bubbles = createNonOverlappingBubbles(
         state.sequence.length,
         state.playfield
@@ -1354,8 +1418,24 @@
       state.isLevelComplete = true;
       state.isTransitioning = true;
       state.nextBubble = null;
+
+      const bonusAwarded = ScoreManager.awardSequenceBonus(state.currentLevel);
+      if (bonusAwarded) {
+        this.spawnFloatingText(
+          state.playfield.x + state.playfield.width * 0.5,
+          state.playfield.y + state.playfield.height * 0.42,
+          `+${CONFIG.sequenceBonusPoints} BONUS`,
+          '#34d399'
+        );
+      }
+
       updateHud();
-      setSceneHint('All 5 bubbles popped in order!', 'success');
+      setSceneHint(
+        bonusAwarded
+          ? `Sequence complete! +${CONFIG.sequenceBonusPoints} bonus`
+          : 'All 5 bubbles popped in order!',
+        'success'
+      );
 
       if (dom.completeTitle) {
         dom.completeTitle.textContent = `Level ${state.currentLevel} Complete!`;
@@ -1394,6 +1474,16 @@
         this.spawnRipple(target.x, target.y, target.palette.core);
         this.spawnPopBurst(target.x, target.y, target.palette);
 
+        const scored = ScoreManager.awardPop(state.currentLevel, target.number);
+        if (scored) {
+          this.spawnFloatingText(
+            target.x,
+            target.y - target.radius * 0.35,
+            `+${CONFIG.pointsPerPop}`,
+            '#cffafe'
+          );
+        }
+
         state.sequenceIndex += 1;
         state.nextBubble = state.sequence[state.sequenceIndex] ?? null;
 
@@ -1402,7 +1492,7 @@
         } else {
           updateHud();
           setSceneHint(
-            `Nice! Now pop bubble ${state.nextBubble}`,
+            `+${CONFIG.pointsPerPop} · Now pop bubble ${state.nextBubble}`,
             'success'
           );
         }
@@ -1417,6 +1507,17 @@
       }
 
       return target;
+    },
+
+    spawnFloatingText(x, y, text, color) {
+      this.floatingTexts.push({
+        x,
+        y,
+        text,
+        color,
+        alpha: 1,
+        vy: -42,
+      });
     },
 
     spawnRipple(x, y, color) {
@@ -1475,6 +1576,15 @@
         }
       }
 
+      for (let i = this.floatingTexts.length - 1; i >= 0; i--) {
+        const ft = this.floatingTexts[i];
+        ft.y += ft.vy * dt;
+        ft.alpha -= dt * 1.15;
+        if (ft.alpha <= 0) {
+          this.floatingTexts.splice(i, 1);
+        }
+      }
+
       if (!isAmbientMotionActive()) {
         for (let i = 0; i < this.bubbles.length; i++) {
           const b = this.bubbles[i];
@@ -1521,6 +1631,20 @@
           ctx.globalAlpha = Math.max(0, ripple.alpha);
           ctx.lineWidth = 2.2;
           ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      if (this.floatingTexts.length > 0) {
+        ctx.save();
+        ctx.font = `800 16px ${cachedBubbleFontFamily}`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        for (let i = 0; i < this.floatingTexts.length; i++) {
+          const ft = this.floatingTexts[i];
+          ctx.globalAlpha = Math.max(0, ft.alpha);
+          ctx.fillStyle = ft.color;
+          ctx.fillText(ft.text, ft.x, ft.y);
         }
         ctx.restore();
       }
@@ -1885,6 +2009,7 @@
     Bubble,
     WallCollision,
     CircleCollision,
+    ScoreManager,
     getBubbles: () => BubbleScene.bubbles.slice(),
     showScreen,
     screenToCanvas,
