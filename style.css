@@ -1,0 +1,458 @@
+/* ==========================================================================
+   Bubble Burst — Base Theme & Responsive Layout
+   Dark Navy Palette with Cyan & Purple Accents
+   ========================================================================== */
+
+:root {
+  /* Core Surfaces */
+  --bg-deep: #040812;
+  --bg-navy: #060b18;
+  --bg-surface: #0b1326;
+  --bg-elevated: rgba(14, 23, 46, 0.72);
+
+  /* Accent Colors */
+  --accent-cyan: #22d3ee;
+  --accent-cyan-soft: rgba(34, 211, 238, 0.16);
+  --accent-purple: #a855f7;
+  --accent-purple-soft: rgba(168, 85, 247, 0.18);
+
+  /* Text */
+  --text-primary: #eef4ff;
+  --text-secondary: #9aa9c7;
+  --text-muted: #667594;
+
+  /* Borders & Effects */
+  --border-subtle: rgba(148, 163, 184, 0.14);
+  --border-glow: rgba(34, 211, 238, 0.28);
+  --shadow-stage:
+    0 24px 64px rgba(2, 6, 18, 0.72),
+    0 0 0 1px rgba(148, 163, 184, 0.1),
+    0 0 48px rgba(34, 211, 238, 0.06),
+    0 0 64px rgba(168, 85, 247, 0.07);
+
+  /* Typography */
+  --font-sans:
+    'Inter', 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont,
+    'Roboto', 'Helvetica Neue', Arial, sans-serif;
+  --font-mono:
+    'JetBrains Mono', 'Cascadia Code', ui-monospace, SFMono-Regular, Menlo,
+    Consolas, monospace;
+
+  /* Sizing & Spacing */
+  --radius-sm: 10px;
+  --radius-md: 16px;
+  --radius-lg: 22px;
+  --space-xs: 0.5rem;
+  --space-sm: 0.75rem;
+  --space-md: 1rem;
+  --space-lg: 1.5rem;
+  --shell-max-width: 1180px;
+}
+
+/* --------------------------------------------------------------------------
+   1. Reset & Base
+   -------------------------------------------------------------------------- */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body {
+  height: 100%;
+  background-color: var(--bg-deep);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  line-height: 1.4;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+body {
+  background-image:
+    radial-gradient(
+      900px 600px at 14% 8%,
+      rgba(34, 211, 238, 0.1),
+      transparent 60%
+    ),
+    radial-gradient(
+      850px 600px at 88% 92%,
+      rgba(168, 85, 247, 0.12),
+      transparent 62%
+    ),
+    linear-gradient(180deg, #070d1d 0%, var(--bg-deep) 100%);
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent-cyan);
+  outline-offset: 2px;
+}
+
+/* --------------------------------------------------------------------------
+   2. Application Shell
+   -------------------------------------------------------------------------- */
+
+.app-shell {
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+  max-width: var(--shell-max-width);
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  padding:
+    max(var(--space-sm), env(safe-area-inset-top))
+    max(var(--space-md), env(safe-area-inset-right))
+    max(var(--space-sm), env(safe-area-inset-bottom))
+    max(var(--space-md), env(safe-area-inset-left));
+}
+
+/* --------------------------------------------------------------------------
+   3. Header / Top Utility Bar
+   -------------------------------------------------------------------------- */
+
+.app-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-md);
+  min-height: 44px;
+  padding: 0.25rem 0.25rem;
+  flex-shrink: 0;
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.65rem;
+  user-select: none;
+}
+
+.brand-mark {
+  width: 28px;
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  filter: drop-shadow(0 0 10px rgba(34, 211, 238, 0.35));
+}
+
+.brand-mark svg {
+  width: 100%;
+  height: 100%;
+}
+
+.brand-title {
+  font-size: 0.95rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  background: linear-gradient(95deg, var(--text-primary) 15%, var(--accent-cyan) 70%, var(--accent-purple) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.header-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  height: 34px;
+  padding: 0 0.85rem;
+  border-radius: 999px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+  user-select: none;
+}
+
+.status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent-cyan);
+  box-shadow: 0 0 10px var(--accent-cyan);
+}
+
+.icon-button {
+  width: 34px;
+  height: 34px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-sm);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  transition:
+    color 160ms ease,
+    border-color 160ms ease,
+    background-color 160ms ease,
+    transform 120ms ease;
+}
+
+.icon-button:hover {
+  color: var(--text-primary);
+  border-color: var(--border-glow);
+  background: rgba(18, 30, 58, 0.88);
+}
+
+.icon-button:active {
+  transform: scale(0.95);
+}
+
+.icon-button[hidden] {
+  display: none;
+}
+
+.icon-button .icon {
+  width: 17px;
+  height: 17px;
+}
+
+/* Toggleable icon states */
+.icon-button[aria-pressed='true'] .icon-sound-off,
+.icon-button[aria-pressed='false'] .icon-sound-on,
+.icon-button[aria-pressed='true'] .icon-expand,
+.icon-button[aria-pressed='false'] .icon-compress {
+  display: none;
+}
+
+.icon-button[aria-pressed='false']#audioToggleBtn {
+  color: var(--text-muted);
+}
+
+/* --------------------------------------------------------------------------
+   4. Game Stage & Canvas Container
+   -------------------------------------------------------------------------- */
+
+.stage-wrapper {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+}
+
+.canvas-frame {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  background-color: var(--bg-navy);
+  box-shadow: var(--shadow-stage);
+  isolation: isolate;
+}
+
+/* Gradient hairline border */
+.canvas-frame::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  background: linear-gradient(
+    140deg,
+    rgba(34, 211, 238, 0.42),
+    rgba(148, 163, 184, 0.1) 45%,
+    rgba(168, 85, 247, 0.42)
+  );
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+  z-index: 3;
+}
+
+.game-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: default;
+}
+
+/* --------------------------------------------------------------------------
+   5. Minimal Stage Overlay
+   -------------------------------------------------------------------------- */
+
+.stage-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-lg);
+  pointer-events: none;
+  z-index: 2;
+}
+
+.hero-card {
+  max-width: 440px;
+  text-align: center;
+  padding: 1.75rem 2rem;
+  border-radius: var(--radius-md);
+  background: rgba(6, 11, 24, 0.56);
+  border: 1px solid rgba(148, 163, 184, 0.14);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: 0 18px 44px rgba(2, 6, 18, 0.48);
+}
+
+.hero-eyebrow {
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--accent-cyan);
+  margin-bottom: 0.65rem;
+}
+
+.hero-title {
+  font-size: clamp(1.9rem, 4.8vw, 3rem);
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  line-height: 1.08;
+  margin-bottom: 0.7rem;
+  background: linear-gradient(120deg, #f8fbff 10%, var(--accent-cyan) 55%, var(--accent-purple) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.hero-subtitle {
+  font-size: clamp(0.84rem, 1.8vw, 0.95rem);
+  color: var(--text-secondary);
+  line-height: 1.5;
+}
+
+/* --------------------------------------------------------------------------
+   6. Footer Meta Bar
+   -------------------------------------------------------------------------- */
+
+.app-footer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.65rem;
+  min-height: 22px;
+  flex-shrink: 0;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+  user-select: none;
+}
+
+.footer-divider {
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: rgba(148, 163, 184, 0.35);
+}
+
+/* --------------------------------------------------------------------------
+   7. Responsive Adjustments
+   -------------------------------------------------------------------------- */
+
+@media (max-width: 640px) {
+  .app-shell {
+    gap: 0.5rem;
+    padding:
+      max(0.5rem, env(safe-area-inset-top))
+      max(0.65rem, env(safe-area-inset-right))
+      max(0.5rem, env(safe-area-inset-bottom))
+      max(0.65rem, env(safe-area-inset-left));
+  }
+
+  .brand-title {
+    font-size: 0.85rem;
+    letter-spacing: 0.12em;
+  }
+
+  .status-pill {
+    height: 32px;
+    padding: 0 0.65rem;
+    font-size: 0.65rem;
+  }
+
+  .icon-button {
+    width: 32px;
+    height: 32px;
+  }
+
+  .canvas-frame {
+    border-radius: var(--radius-md);
+  }
+
+  .hero-card {
+    padding: 1.35rem 1.25rem;
+  }
+}
+
+@media (max-width: 400px) {
+  .status-pill {
+    display: none;
+  }
+}
+
+@media (max-height: 500px) and (orientation: landscape) {
+  .app-shell {
+    gap: 0.35rem;
+  }
+
+  .app-footer {
+    display: none;
+  }
+
+  .hero-card {
+    padding: 1rem 1.5rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
