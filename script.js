@@ -310,7 +310,7 @@
     if (dom.footerLevelInfo) {
       const levelDef = levelRegistry.get(state.currentLevel);
       const levelLabel = levelDef ? levelDef.name : `Level ${state.currentLevel}`;
-      dom.footerLevelInfo.textContent = `v0.13.0 · ${levelLabel}`;
+      dom.footerLevelInfo.textContent = `v0.14.0 · ${levelLabel}`;
     }
   }
 
@@ -1009,6 +1009,14 @@
     bonusPoints: CONFIG.sequenceBonusPoints,
   });
 
+  const LEVEL_3 = Object.freeze({
+    id: 3,
+    name: 'Rising Tide',
+    sequence: [1, 2, 3, 4, 5, 6, 7],
+    speedMultiplier: 1.42, // Challenging speed with 7 bubbles
+    bonusPoints: CONFIG.sequenceBonusPoints,
+  });
+
   /* -------------------------------------------------------------------------
    * 8b. Phase 04–05 — Bubble Sprite Class & Scene Module
    *     Kept separate from the main game loop via setActiveModule().
@@ -1074,6 +1082,16 @@
       glow: 'rgba(99, 102, 241, 0.44)',
       rim: 'rgba(224, 231, 255, 0.72)',
       reflection: 'rgba(165, 180, 252, 0.34)',
+    }),
+    Object.freeze({
+      name: 'coral',
+      highlight: '#ffe4e6',
+      core: '#fb7185',
+      mid: '#e11d48',
+      deep: '#881337',
+      glow: 'rgba(251, 113, 133, 0.44)',
+      rim: 'rgba(255, 228, 230, 0.72)',
+      reflection: 'rgba(253, 164, 175, 0.34)',
     }),
   ]);
 
@@ -2193,6 +2211,7 @@
     syncFullscreenButton();
     registerLevel(1, LEVEL_1);
     registerLevel(2, LEVEL_2);
+    registerLevel(3, LEVEL_3);
     updateHud();
     setActiveModule(BubbleScene);
     bindEvents();
