@@ -368,12 +368,24 @@
             <span class="hud-value" id="hudLevel">1 / 5</span>
           </div>
 
-          <div class="hud-card hud-card--lives">
+          <div class="hud-card hud-card--lives" id="hudLivesCard">
             <span class="hud-label">Lives</span>
             <div class="lives-pips" id="hudLives" aria-label="3 lives remaining">
-              <span class="life-pip" aria-hidden="true"></span>
-              <span class="life-pip" aria-hidden="true"></span>
-              <span class="life-pip" aria-hidden="true"></span>
+              <span class="life-pip" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" />
+                </svg>
+              </span>
+              <span class="life-pip" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" />
+                </svg>
+              </span>
+              <span class="life-pip" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" />
+                </svg>
+              </span>
             </div>
           </div>
 
@@ -424,6 +436,24 @@
                   <span class="play-button__label">Play Again</span>
                 </button>
               </div>
+
+              <!-- Game Over Banner (Phase 11 lives depleted state) -->
+              <div
+                class="level-complete-banner game-over-banner is-hidden"
+                id="gameOverBanner"
+                role="alertdialog"
+                aria-live="assertive"
+                aria-hidden="true"
+              >
+                <p class="complete-eyebrow game-over-eyebrow">Out of Lives</p>
+                <h2 class="complete-title">Game Over</h2>
+                <p class="complete-subtitle" id="gameOverStats">
+                  Score: 0 &middot; Level 1 of 5
+                </p>
+                <button type="button" class="play-button play-button--compact" id="tryAgainBtn">
+                  <span class="play-button__label">Try Again</span>
+                </button>
+              </div>
             </div>
           </div>
         </main>
@@ -432,7 +462,7 @@
         <footer class="app-footer" role="contentinfo">
           <span class="footer-meta" id="canvasMetrics">Canvas: -- &times; --</span>
           <span class="footer-divider" aria-hidden="true"></span>
-          <span class="footer-meta" id="footerLevelInfo">v0.10.0 &middot; 5 Levels</span>
+          <span class="footer-meta" id="footerLevelInfo">v0.11.0 &middot; 5 Levels</span>
         </footer>
       </div>
     </section>

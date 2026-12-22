@@ -55,14 +55,16 @@
     motionEnabled: true,
     screen: 'landing',
     settingsOpen: false,
-    // Phase 09 sequence state (prepared for 5 levels)
+    // Phase 09–11 sequence, score & lives state (prepared for 5 levels)
     score: 0,
     currentLevel: 1,
     lives: CONFIG.initialLives,
     maxLives: CONFIG.initialLives,
+    mistakes: 0,
     sequence: [1, 2, 3, 4, 5],
     sequenceIndex: 0,
     isLevelComplete: false,
+    isGameOver: false,
     isTransitioning: false,
     nextBubble: 1,
     viewport: {
@@ -161,11 +163,15 @@
     hudScore: null,
     hudLevel: null,
     hudLives: null,
+    hudLivesCard: null,
     hudNextBubble: null,
     sceneHint: null,
     levelCompleteBanner: null,
     completeTitle: null,
     replaySequenceBtn: null,
+    gameOverBanner: null,
+    gameOverStats: null,
+    tryAgainBtn: null,
     stageEyebrow: null,
     footerLevelInfo: null,
     frame: null,
@@ -295,7 +301,7 @@
     }
 
     if (dom.footerLevelInfo) {
-      dom.footerLevelInfo.textContent = `v0.10.0 · ${CONFIG.totalLevels} Levels`;
+      dom.footerLevelInfo.textContent = `v0.11.0 · ${CONFIG.totalLevels} Levels`;
     }
   }
 
@@ -920,6 +926,62 @@
   })();
 
   /* -------------------------------------------------------------------------
+   * 8a-4. Phase 11 — Centralized Lives & Mistake Tracking Module
+   * ---------------------------------------------------------------------- */
+  const LivesManager = (() => {
+    function animateLifeLoss(lostIndex) {
+      if (dom.hudLives) {
+        const pips = dom.hudLives.querySelectorAll('.life-pip');
+        const lostPip = pips[lostIndex];
+        if (lostPip) {
+          lostPip.classList.remove('is-losing');
+          void lostPip.offsetWidth;
+          lostPip.classList.add('is-losing');
+        }
+      }
+
+      if (dom.hudLivesCard) {
+        dom.hudLivesCard.classList.remove('is-hurt');
+        void dom.hudLivesCard.offsetWidth;
+        dom.hudLivesCard.classList.add('is-hurt');
+        window.setTimeout(() => {
+          if (dom.hudLivesCard) dom.hudLivesCard.classList.remove('is-hurt');
+        }, 420);
+      }
+    }
+
+    return Object.freeze({
+      getLives: () => state.lives,
+      getMistakes: () => state.mistakes,
+
+      recordMistake() {
+        if (state.lives <= 0) return { lives: 0, gameOver: true };
+        state.mistakes += 1;
+        state.lives = Math.max(0, state.lives - 1);
+        const lostIndex = state.lives;
+        updateHud();
+        animateLifeLoss(lostIndex);
+        return {
+          lives: state.lives,
+          gameOver: state.lives <= 0,
+        };
+      },
+
+      reset() {
+        state.lives = state.maxLives;
+        state.mistakes = 0;
+        state.isGameOver = false;
+        if (dom.hudLives) {
+          dom.hudLives.querySelectorAll('.life-pip').forEach((pip) => {
+            pip.classList.remove('is-losing');
+          });
+        }
+        updateHud();
+      },
+    });
+  })();
+
+  /* -------------------------------------------------------------------------
    * 8b. Phase 04–05 — Bubble Sprite Class & Scene Module
    *     Kept separate from the main game loop via setActiveModule().
    *     No player popping or bubble-to-bubble collision implemented yet.
@@ -1353,6 +1415,7 @@
     resetSequence() {
       state.sequenceIndex = 0;
       state.isLevelComplete = false;
+      state.isGameOver = false;
       state.isTransitioning = false;
       state.nextBubble = state.sequence[0] ?? null;
       this.selectedBubble = null;
@@ -1369,9 +1432,42 @@
         dom.levelCompleteBanner.classList.add('is-hidden');
         dom.levelCompleteBanner.setAttribute('aria-hidden', 'true');
       }
+      if (dom.gameOverBanner) {
+        dom.gameOverBanner.classList.add('is-hidden');
+        dom.gameOverBanner.setAttribute('aria-hidden', 'true');
+      }
 
       updateHud();
       setSceneHint(`Pop bubble ${state.sequence[0]} next`, 'neutral');
+    },
+
+    startNewGame() {
+      state.currentLevel = 1;
+      ScoreManager.reset();
+      LivesManager.reset();
+      this.resetSequence();
+    },
+
+    triggerGameOver() {
+      state.isGameOver = true;
+      state.isTransitioning = true;
+      updateHud();
+      setSceneHint('Game Over — out of lives!', 'warning');
+
+      if (dom.gameOverStats) {
+        dom.gameOverStats.textContent = `Score: ${state.score} · Level ${state.currentLevel} of ${CONFIG.totalLevels}`;
+      }
+      if (dom.gameOverBanner) {
+        dom.gameOverBanner.classList.remove('is-hidden');
+        dom.gameOverBanner.setAttribute('aria-hidden', 'false');
+      }
+      if (dom.canvas) {
+        dom.canvas.style.cursor = 'default';
+      }
+
+      window.setTimeout(() => {
+        state.isTransitioning = false;
+      }, 350);
     },
 
     findBubbleAt(x, y) {
@@ -1380,7 +1476,7 @@
     },
 
     updateHover(x, y, inside) {
-      if (state.isLevelComplete || state.isTransitioning) {
+      if (state.isLevelComplete || state.isGameOver || state.isTransitioning) {
         if (dom.canvas) dom.canvas.style.cursor = 'default';
         return null;
       }
@@ -1455,7 +1551,7 @@
     },
 
     selectBubbleAt(x, y) {
-      if (state.isLevelComplete || state.isTransitioning) {
+      if (state.isLevelComplete || state.isGameOver || state.isTransitioning) {
         return null;
       }
 
@@ -1497,13 +1593,18 @@
           );
         }
       } else {
-        // Incorrect order: keep bubble active and show warning feedback
+        // Incorrect order: deduct one life and show warning feedback
         target.warningTimer = 1;
         this.spawnRipple(target.x, target.y, 'rgba(251, 113, 133, 0.85)');
-        setSceneHint(
-          `Wrong order! Pop bubble ${expectedNumber} first`,
-          'warning'
-        );
+        const result = LivesManager.recordMistake();
+        if (result.gameOver) {
+          this.triggerGameOver();
+        } else {
+          setSceneHint(
+            `Wrong order! Pop bubble ${expectedNumber} · ${result.lives} ${result.lives === 1 ? 'life' : 'lives'} left`,
+            'warning'
+          );
+        }
       }
 
       return target;
@@ -1935,6 +2036,12 @@
       });
     }
 
+    if (dom.tryAgainBtn) {
+      dom.tryAgainBtn.addEventListener('click', () => {
+        BubbleScene.startNewGame();
+      });
+    }
+
     bindPointerEvents();
   }
 
@@ -1957,11 +2064,15 @@
     dom.hudScore = document.getElementById('hudScore');
     dom.hudLevel = document.getElementById('hudLevel');
     dom.hudLives = document.getElementById('hudLives');
+    dom.hudLivesCard = document.getElementById('hudLivesCard');
     dom.hudNextBubble = document.getElementById('hudNextBubble');
     dom.sceneHint = document.getElementById('sceneHint');
     dom.levelCompleteBanner = document.getElementById('levelCompleteBanner');
     dom.completeTitle = document.getElementById('completeTitle');
     dom.replaySequenceBtn = document.getElementById('replaySequenceBtn');
+    dom.gameOverBanner = document.getElementById('gameOverBanner');
+    dom.gameOverStats = document.getElementById('gameOverStats');
+    dom.tryAgainBtn = document.getElementById('tryAgainBtn');
     dom.stageEyebrow = document.getElementById('stageEyebrow');
     dom.footerLevelInfo = document.getElementById('footerLevelInfo');
     dom.frame = document.getElementById('canvasFrame');
@@ -2010,6 +2121,8 @@
     WallCollision,
     CircleCollision,
     ScoreManager,
+    LivesManager,
+    startNewGame: () => BubbleScene.startNewGame(),
     getBubbles: () => BubbleScene.bubbles.slice(),
     showScreen,
     screenToCanvas,
