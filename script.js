@@ -57,8 +57,10 @@
     settingsOpen: false,
     // Phase 09–11 sequence, score & lives state (prepared for 5 levels)
     score: 0,
+    bestScore: 0,
     currentLevel: 1,
     unlockedLevel: 1,
+    completedLevels: [],
     lives: CONFIG.initialLives,
     maxLives: CONFIG.initialLives,
     mistakes: 0,
@@ -151,6 +153,13 @@
    * ---------------------------------------------------------------------- */
   const dom = {
     landingScreen: null,
+    levelSelectScreen: null,
+    levelsBackBtn: null,
+    restartGameBtn: null,
+    bestScoreValue: null,
+    progressText: null,
+    progressFill: null,
+    levelGrid: null,
     gameScreen: null,
     playNowBtn: null,
     backToHomeBtn: null,
@@ -192,7 +201,10 @@
    * 4. Screen Navigation (Landing <-> Game)
    * ---------------------------------------------------------------------- */
   function showScreen(targetScreen) {
-    const nextScreen = targetScreen === 'game' ? 'game' : 'landing';
+    let nextScreen = 'landing';
+    if (targetScreen === 'game') nextScreen = 'game';
+    else if (targetScreen === 'levels') nextScreen = 'levels';
+
     state.screen = nextScreen;
     document.body.dataset.screen = nextScreen;
 
@@ -201,13 +213,20 @@
       canvasHideTimer = null;
     }
 
+    // Hide all screens first
+    dom.landingScreen.classList.add('is-hidden');
+    dom.landingScreen.setAttribute('aria-hidden', 'true');
+    if (dom.levelSelectScreen) {
+      dom.levelSelectScreen.classList.add('is-hidden');
+      dom.levelSelectScreen.setAttribute('aria-hidden', 'true');
+    }
+    dom.gameScreen.classList.add('is-hidden');
+    dom.gameScreen.setAttribute('aria-hidden', 'true');
+
     if (nextScreen === 'game') {
       dom.canvas.hidden = false;
       dom.gameScreen.classList.remove('is-hidden');
       dom.gameScreen.setAttribute('aria-hidden', 'false');
-
-      dom.landingScreen.classList.add('is-hidden');
-      dom.landingScreen.setAttribute('aria-hidden', 'true');
 
       if (dom.statusText) {
         dom.statusText.textContent = 'Ready';
@@ -221,6 +240,23 @@
         }
         dom.canvas.focus({ preventScroll: true });
       });
+    } else if (nextScreen === 'levels') {
+      stopLoop();
+      pointer.inside = false;
+      pointer.isDown = false;
+      renderLevelSelect();
+
+      if (dom.levelSelectScreen) {
+        dom.levelSelectScreen.classList.remove('is-hidden');
+        dom.levelSelectScreen.setAttribute('aria-hidden', 'false');
+      }
+
+      canvasHideTimer = window.setTimeout(() => {
+        if (state.screen !== 'game' && dom.canvas) {
+          dom.canvas.hidden = true;
+        }
+        canvasHideTimer = null;
+      }, CONFIG.screenTransitionMs + 20);
     } else {
       stopLoop();
       pointer.inside = false;
@@ -229,11 +265,8 @@
       dom.landingScreen.classList.remove('is-hidden');
       dom.landingScreen.setAttribute('aria-hidden', 'false');
 
-      dom.gameScreen.classList.add('is-hidden');
-      dom.gameScreen.setAttribute('aria-hidden', 'true');
-
       canvasHideTimer = window.setTimeout(() => {
-        if (state.screen === 'landing' && dom.canvas) {
+        if (state.screen !== 'game' && dom.canvas) {
           dom.canvas.hidden = true;
         }
         canvasHideTimer = null;
@@ -250,7 +283,6 @@
   function handlePlayNow() {
     if (dom.playNowBtn) {
       dom.playNowBtn.classList.remove('is-clicked');
-      // Force reflow so rapid clicks replay the ripple cleanly
       void dom.playNowBtn.offsetWidth;
       dom.playNowBtn.classList.add('is-clicked');
     }
@@ -259,7 +291,7 @@
       closeSettings();
     }
 
-    showScreen('game');
+    showScreen('levels');
   }
 
   /* -------------------------------------------------------------------------
@@ -310,7 +342,7 @@
     if (dom.footerLevelInfo) {
       const levelDef = levelRegistry.get(state.currentLevel);
       const levelLabel = levelDef ? levelDef.name : `Level ${state.currentLevel}`;
-      dom.footerLevelInfo.textContent = `v0.16.0 · ${levelLabel}`;
+      dom.footerLevelInfo.textContent = `v0.17.0 · ${levelLabel}`;
     }
   }
 
@@ -894,6 +926,10 @@
     function addPoints(points) {
       if (!Number.isFinite(points) || points <= 0) return state.score;
       state.score += Math.round(points);
+      if (state.score > state.bestScore) {
+        state.bestScore = state.score;
+        saveProgress();
+      }
       updateHud();
       triggerScoreBump();
       return state.score;
@@ -1032,6 +1068,134 @@
     speedMultiplier: 2.15, // Highest speed across all 5 levels
     bonusPoints: CONFIG.sequenceBonusPoints,
   });
+
+  /* -------------------------------------------------------------------------
+   * 8a-6. Phase 17 — Persistent Progression & Level Selection Rendering
+   * ---------------------------------------------------------------------- */
+  const STORAGE_KEY = 'bubble_burst_progress_v1';
+  const LEVEL_DIFFICULTIES = Object.freeze({
+    1: 'Easy',
+    2: 'Normal',
+    3: 'Hard',
+    4: 'Expert',
+    5: 'Master',
+  });
+
+  function loadProgress() {
+    try {
+      const raw = window.localStorage.getItem(STORAGE_KEY);
+      if (!raw) return;
+      const data = JSON.parse(raw);
+      if (data && typeof data === 'object') {
+        state.bestScore = Math.max(0, Number(data.bestScore) || 0);
+        state.unlockedLevel = Math.min(
+          CONFIG.totalLevels,
+          Math.max(1, Number(data.unlockedLevel) || 1)
+        );
+        if (Array.isArray(data.completedLevels)) {
+          state.completedLevels = data.completedLevels
+            .map(Number)
+            .filter((n) => Number.isInteger(n) && n >= 1 && n <= CONFIG.totalLevels);
+        }
+      }
+    } catch {
+      // Ignore storage read errors in restricted contexts
+    }
+  }
+
+  function saveProgress() {
+    try {
+      window.localStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify({
+          bestScore: state.bestScore,
+          unlockedLevel: state.unlockedLevel,
+          completedLevels: state.completedLevels,
+        })
+      );
+    } catch {
+      // Ignore storage write errors
+    }
+  }
+
+  function renderLevelSelect() {
+    if (!dom.levelGrid) return;
+
+    const completedSet = new Set(state.completedLevels);
+    const completedCount = completedSet.size;
+
+    if (dom.bestScoreValue) {
+      dom.bestScoreValue.textContent = String(state.bestScore);
+    }
+    if (dom.progressText) {
+      dom.progressText.textContent = `${completedCount} / ${CONFIG.totalLevels} Completed`;
+    }
+    if (dom.progressFill) {
+      const pct = Math.round((completedCount / CONFIG.totalLevels) * 100);
+      dom.progressFill.style.width = `${pct}%`;
+    }
+
+    dom.levelGrid.innerHTML = '';
+
+    for (let id = 1; id <= CONFIG.totalLevels; id++) {
+      const levelDef = levelRegistry.get(id);
+      if (!levelDef) continue;
+
+      const isUnlocked = id <= state.unlockedLevel;
+      const isCompleted = completedSet.has(id);
+      const difficulty = LEVEL_DIFFICULTIES[id] || 'Normal';
+
+      const card = document.createElement('button');
+      card.type = 'button';
+      card.className = 'level-card';
+      card.setAttribute('role', 'listitem');
+      card.disabled = !isUnlocked;
+
+      if (isCompleted) {
+        card.classList.add('is-completed');
+      } else if (!isUnlocked) {
+        card.classList.add('is-locked');
+      }
+
+      const statusLabel = isCompleted ? 'Completed' : isUnlocked ? 'Unlocked' : 'Locked';
+      const ctaLabel = isCompleted ? 'Replay Level' : isUnlocked ? 'Play Level' : 'Locked';
+
+      card.innerHTML = `
+        <div class="level-card__top">
+          <span class="level-card__num">0${id}</span>
+          <span class="level-card__badge">${statusLabel}</span>
+        </div>
+        <h3 class="level-card__name">${levelDef.name}</h3>
+        <p class="level-card__meta">${levelDef.sequence.length} Bubbles &middot; ${difficulty}</p>
+        <span class="level-card__cta">${ctaLabel}</span>
+      `;
+
+      if (isUnlocked) {
+        card.addEventListener('click', () => {
+          BubbleScene.loadLevel(id);
+          showScreen('game');
+        });
+      }
+
+      dom.levelGrid.appendChild(card);
+    }
+  }
+
+  function handleRestartGame() {
+    const confirmed = window.confirm(
+      'Reset all Bubble Burst progress, unlocked levels, and best score?'
+    );
+    if (!confirmed) return;
+
+    state.currentLevel = 1;
+    state.unlockedLevel = 1;
+    state.completedLevels = [];
+    state.bestScore = 0;
+    ScoreManager.reset();
+    LivesManager.reset();
+    saveProgress();
+    renderLevelSelect();
+  }
 
   /* -------------------------------------------------------------------------
    * 8b. Phase 04–05 — Bubble Sprite Class & Scene Module
@@ -1638,12 +1802,18 @@
       state.isTransitioning = true;
       state.nextBubble = null;
 
+      if (!state.completedLevels.includes(state.currentLevel)) {
+        state.completedLevels.push(state.currentLevel);
+      }
+
       if (state.currentLevel < CONFIG.totalLevels) {
         state.unlockedLevel = Math.max(
           state.unlockedLevel,
           state.currentLevel + 1
         );
       }
+
+      saveProgress();
 
       const bonusAwarded = ScoreManager.awardSequenceBonus(state.currentLevel);
       if (bonusAwarded) {
@@ -2137,7 +2307,15 @@
     }
 
     if (dom.backToHomeBtn) {
-      dom.backToHomeBtn.addEventListener('click', () => showScreen('landing'));
+      dom.backToHomeBtn.addEventListener('click', () => showScreen('levels'));
+    }
+
+    if (dom.levelsBackBtn) {
+      dom.levelsBackBtn.addEventListener('click', () => showScreen('landing'));
+    }
+
+    if (dom.restartGameBtn) {
+      dom.restartGameBtn.addEventListener('click', handleRestartGame);
     }
 
     dom.audioButtons.forEach((btn) => {
@@ -2187,7 +2365,7 @@
         if (nextLevelId <= CONFIG.totalLevels && levelRegistry.has(nextLevelId)) {
           BubbleScene.loadLevel(nextLevelId);
         } else {
-          setSceneHint('All 5 levels conquered! Final results ready for next phase.', 'success');
+          showScreen('levels');
         }
       });
     }
@@ -2209,6 +2387,13 @@
 
   function init() {
     dom.landingScreen = document.getElementById('landingScreen');
+    dom.levelSelectScreen = document.getElementById('levelSelectScreen');
+    dom.levelsBackBtn = document.getElementById('levelsBackBtn');
+    dom.restartGameBtn = document.getElementById('restartGameBtn');
+    dom.bestScoreValue = document.getElementById('bestScoreValue');
+    dom.progressText = document.getElementById('progressText');
+    dom.progressFill = document.getElementById('progressFill');
+    dom.levelGrid = document.getElementById('levelGrid');
     dom.gameScreen = document.getElementById('gameScreen');
     dom.playNowBtn = document.getElementById('playNowBtn');
     dom.backToHomeBtn = document.getElementById('backToHomeBtn');
@@ -2273,7 +2458,9 @@
     registerLevel(3, LEVEL_3);
     registerLevel(4, LEVEL_4);
     registerLevel(5, LEVEL_5);
+    loadProgress();
     updateHud();
+    renderLevelSelect();
     setActiveModule(BubbleScene);
     bindEvents();
   }

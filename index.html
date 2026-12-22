@@ -184,6 +184,75 @@
     </section>
 
     <!-- ====================================================================
+         Level Selection Screen (Phase 17 — Exactly 5 Level Cards)
+         ==================================================================== -->
+    <section
+      class="screen screen-levels is-hidden"
+      id="levelSelectScreen"
+      aria-label="Level selection screen"
+      aria-hidden="true"
+    >
+      <div class="levels-shell">
+        <header class="app-header" role="banner">
+          <button
+            type="button"
+            class="back-home-button"
+            id="levelsBackBtn"
+            aria-label="Back to Home"
+            title="Back to Home"
+          >
+            <svg
+              class="icon"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="m15 18-6-6 6-6" />
+            </svg>
+            <span class="back-home-label">Home</span>
+          </button>
+
+          <span class="brand-title">Select Level</span>
+
+          <div class="header-controls">
+            <button
+              type="button"
+              class="ghost-button ghost-button--danger"
+              id="restartGameBtn"
+              title="Reset all progress"
+            >
+              Restart Game
+            </button>
+          </div>
+        </header>
+
+        <div class="levels-summary">
+          <div class="summary-stat">
+            <span class="hud-label">Best Score</span>
+            <span class="hud-value summary-score" id="bestScoreValue">0</span>
+          </div>
+          <div class="summary-progress">
+            <div class="summary-progress-row">
+              <span class="hud-label">Overall Progress</span>
+              <span class="summary-progress-text" id="progressText">0 / 5 Completed</span>
+            </div>
+            <div class="progress-track" aria-hidden="true">
+              <div class="progress-fill" id="progressFill" style="width: 0%"></div>
+            </div>
+          </div>
+        </div>
+
+        <main class="levels-main">
+          <div class="level-grid" id="levelGrid" role="list" aria-label="Playable levels"></div>
+        </main>
+      </div>
+    </section>
+
+    <!-- ====================================================================
          Game Screen (Hidden Until Player Starts)
          ==================================================================== -->
     <section
@@ -467,7 +536,7 @@
         <footer class="app-footer" role="contentinfo">
           <span class="footer-meta" id="canvasMetrics">Canvas: -- &times; --</span>
           <span class="footer-divider" aria-hidden="true"></span>
-          <span class="footer-meta" id="footerLevelInfo">v0.16.0 &middot; 5 Levels</span>
+          <span class="footer-meta" id="footerLevelInfo">v0.17.0 &middot; 5 Levels</span>
         </footer>
       </div>
     </section>
