@@ -1671,7 +1671,36 @@ button {
 }
 
 /* --------------------------------------------------------------------------
-   8. Motion Control & Responsive Breakpoints
+   8. Phase 18 — Screen Feedback Animations
+   -------------------------------------------------------------------------- */
+
+.canvas-frame.is-wrong {
+  animation: stageWrongShake 320ms cubic-bezier(0.36, 0.07, 0.19, 0.97);
+  box-shadow:
+    0 26px 70px rgba(2, 6, 18, 0.78),
+    0 0 0 1px rgba(251, 113, 133, 0.52),
+    0 0 42px rgba(251, 113, 133, 0.28);
+}
+
+@keyframes stageWrongShake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-6px); }
+  45% { transform: translateX(6px); }
+  70% { transform: translateX(-3px); }
+}
+
+.canvas-frame.is-transition {
+  animation: stageLevelTransition 460ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes stageLevelTransition {
+  0% { filter: brightness(1); transform: scale(1); }
+  40% { filter: brightness(1.18); transform: scale(1.012); }
+  100% { filter: brightness(1); transform: scale(1); }
+}
+
+/* --------------------------------------------------------------------------
+   9. Motion Control & Responsive Breakpoints
    -------------------------------------------------------------------------- */
 
 body.reduce-motion .bubble {

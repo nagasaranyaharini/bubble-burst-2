@@ -52,6 +52,7 @@
     lastTimestamp: 0,
     elapsed: 0,
     audioEnabled: true,
+    musicEnabled: true,
     motionEnabled: true,
     screen: 'landing',
     settingsOpen: false,
@@ -777,6 +778,157 @@
       ctx.fillRect(0, 0, width, height);
     },
   };
+
+  /* -------------------------------------------------------------------------
+   * 8a-0. Phase 18 — Centralized Web Audio API Sound & Music Manager
+   *       Respects autoplay policies, avoids overlapping glitches, and keeps
+   *       SFX and looping ambient music independently muteable.
+   * ---------------------------------------------------------------------- */
+  const AudioManager = (() => {
+    let ctx = null;
+    let musicTimer = null;
+    let musicStep = 0;
+
+    // Pleasant pentatonic arpeggio frequencies (Hz) for looping arcade bed
+    const MUSIC_NOTES = [261.63, 329.63, 392.0, 493.88, 392.0, 329.63, 293.66, 392.0];
+
+    function ensureContext() {
+      if (!ctx) {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return null;
+        ctx = new AudioCtx();
+      }
+      if (ctx.state === 'suspended') {
+        ctx.resume().catch(() => {});
+      }
+      return ctx;
+    }
+
+    function playTone({
+      freq = 440,
+      endFreq = null,
+      type = 'sine',
+      duration = 0.14,
+      gain = 0.08,
+      delay = 0,
+    }) {
+      if (!state.audioEnabled) return;
+      const ac = ensureContext();
+      if (!ac) return;
+
+      const start = ac.currentTime + delay;
+      const osc = ac.createOscillator();
+      const env = ac.createGain();
+
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, start);
+      if (endFreq !== null) {
+        osc.frequency.exponentialRampToValueAtTime(Math.max(40, endFreq), start + duration);
+      }
+
+      env.gain.setValueAtTime(0.0001, start);
+      env.gain.linearRampToValueAtTime(gain, start + 0.012);
+      env.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+
+      osc.connect(env);
+      env.connect(ac.destination);
+      osc.start(start);
+      osc.stop(start + duration + 0.02);
+    }
+
+    function playMusicNote() {
+      if (!state.musicEnabled || document.hidden || !ctx || ctx.state !== 'running') {
+        return;
+      }
+      const freq = MUSIC_NOTES[musicStep % MUSIC_NOTES.length];
+      musicStep += 1;
+
+      const start = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const env = ctx.createGain();
+
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, start);
+
+      env.gain.setValueAtTime(0.0001, start);
+      env.gain.linearRampToValueAtTime(0.022, start + 0.04);
+      env.gain.exponentialRampToValueAtTime(0.0001, start + 0.34);
+
+      osc.connect(env);
+      env.connect(ctx.destination);
+      osc.start(start);
+      osc.stop(start + 0.36);
+    }
+
+    function startMusic() {
+      if (musicTimer !== null || !state.musicEnabled) return;
+      ensureContext();
+      musicTimer = window.setInterval(playMusicNote, 420);
+    }
+
+    function stopMusic() {
+      if (musicTimer !== null) {
+        window.clearInterval(musicTimer);
+        musicTimer = null;
+      }
+    }
+
+    return Object.freeze({
+      unlock() {
+        ensureContext();
+        if (state.musicEnabled) startMusic();
+      },
+
+      playClick() {
+        playTone({ freq: 520, endFreq: 680, type: 'sine', duration: 0.055, gain: 0.045 });
+      },
+
+      playPop(stepIndex = 0) {
+        const pitch = 360 + Math.min(stepIndex, 10) * 42;
+        playTone({ freq: pitch, endFreq: pitch * 1.45, type: 'sine', duration: 0.11, gain: 0.095 });
+        playTone({ freq: pitch * 2, type: 'triangle', duration: 0.075, gain: 0.04, delay: 0.025 });
+      },
+
+      playWrong() {
+        playTone({ freq: 195, endFreq: 120, type: 'sawtooth', duration: 0.2, gain: 0.065 });
+      },
+
+      playLevelComplete() {
+        playTone({ freq: 523.25, type: 'triangle', duration: 0.16, gain: 0.08, delay: 0 });
+        playTone({ freq: 659.25, type: 'triangle', duration: 0.18, gain: 0.08, delay: 0.11 });
+        playTone({ freq: 783.99, type: 'triangle', duration: 0.28, gain: 0.09, delay: 0.22 });
+      },
+
+      playGameOver() {
+        playTone({ freq: 330, endFreq: 294, type: 'triangle', duration: 0.22, gain: 0.075, delay: 0 });
+        playTone({ freq: 261.63, endFreq: 220, type: 'triangle', duration: 0.28, gain: 0.075, delay: 0.18 });
+        playTone({ freq: 196, endFreq: 164.81, type: 'sine', duration: 0.36, gain: 0.07, delay: 0.38 });
+      },
+
+      playVictory() {
+        const notes = [523.25, 659.25, 783.99, 1046.5, 1318.5];
+        notes.forEach((f, i) => {
+          playTone({
+            freq: f,
+            type: 'triangle',
+            duration: i === notes.length - 1 ? 0.42 : 0.16,
+            gain: 0.085,
+            delay: i * 0.1,
+          });
+        });
+      },
+
+      syncMusic() {
+        if (state.musicEnabled && !document.hidden) {
+          startMusic();
+        } else {
+          stopMusic();
+        }
+      },
+
+      stopMusic,
+    });
+  })();
 
   /* -------------------------------------------------------------------------
    * 8a. Phase 06 — Reusable Wall Collision Detection Module
@@ -1794,6 +1946,11 @@
       if (dom.replaySequenceBtn) {
         dom.replaySequenceBtn.textContent = `Replay Level ${levelDef.id}`;
       }
+      if (dom.frame) {
+        dom.frame.classList.remove('is-transition');
+        void dom.frame.offsetWidth;
+        dom.frame.classList.add('is-transition');
+      }
       return true;
     },
 
@@ -1835,6 +1992,11 @@
 
       const levelDef = levelRegistry.get(state.currentLevel) || LEVEL_1;
       const isFinalLevel = levelDef.id >= CONFIG.totalLevels;
+      if (isFinalLevel) {
+        AudioManager.playVictory();
+      } else {
+        AudioManager.playLevelComplete();
+      }
       if (dom.completeEyebrow) {
         dom.completeEyebrow.textContent = isFinalLevel
           ? 'All 5 Levels Complete'
@@ -1887,6 +2049,7 @@
         // Correct bubble popped in sequence
         target.isPopped = true;
         target.isActive = false;
+        AudioManager.playPop(state.sequenceIndex);
         this.spawnRipple(target.x, target.y, target.palette.core);
         this.spawnPopBurst(target.x, target.y, target.palette);
 
@@ -1915,9 +2078,16 @@
       } else {
         // Incorrect order: deduct one life and show warning feedback
         target.warningTimer = 1;
+        AudioManager.playWrong();
+        if (dom.frame) {
+          dom.frame.classList.remove('is-wrong');
+          void dom.frame.offsetWidth;
+          dom.frame.classList.add('is-wrong');
+        }
         this.spawnRipple(target.x, target.y, 'rgba(251, 113, 133, 0.85)');
         const result = LivesManager.recordMistake();
         if (result.gameOver) {
+          AudioManager.playGameOver();
           this.triggerGameOver();
         } else {
           setSceneHint(
@@ -2195,6 +2365,23 @@
   function handleAudioToggle() {
     state.audioEnabled = !state.audioEnabled;
     syncAudioUI();
+    if (state.audioEnabled) {
+      AudioManager.unlock();
+      AudioManager.playClick();
+    }
+  }
+
+  function syncMusicUI() {
+    if (dom.settingsMusicSwitch) {
+      dom.settingsMusicSwitch.setAttribute('aria-checked', String(state.musicEnabled));
+    }
+  }
+
+  function handleMusicToggle() {
+    state.musicEnabled = !state.musicEnabled;
+    syncMusicUI();
+    AudioManager.syncMusic();
+    AudioManager.playClick();
   }
 
   function syncMotionUI() {
@@ -2274,12 +2461,16 @@
   function handleVisibilityChange() {
     if (document.hidden) {
       stopLoop();
+      AudioManager.stopMusic();
       if (state.screen === 'game' && dom.statusText) {
         dom.statusText.textContent = 'Idle';
       }
-    } else if (state.screen === 'game') {
-      startLoop();
-      if (dom.statusText) dom.statusText.textContent = 'Ready';
+    } else {
+      AudioManager.syncMusic();
+      if (state.screen === 'game') {
+        startLoop();
+        if (dom.statusText) dom.statusText.textContent = 'Ready';
+      }
     }
   }
 
@@ -2303,7 +2494,11 @@
     document.addEventListener('keydown', handleKeyDown);
 
     if (dom.playNowBtn) {
-      dom.playNowBtn.addEventListener('click', handlePlayNow);
+      dom.playNowBtn.addEventListener('click', () => {
+        AudioManager.unlock();
+        AudioManager.playClick();
+        handlePlayNow();
+      });
     }
 
     if (dom.backToHomeBtn) {
@@ -2344,6 +2539,10 @@
 
     if (dom.settingsSoundSwitch) {
       dom.settingsSoundSwitch.addEventListener('click', handleAudioToggle);
+    }
+
+    if (dom.settingsMusicSwitch) {
+      dom.settingsMusicSwitch.addEventListener('click', handleMusicToggle);
     }
 
     if (dom.settingsMotionSwitch) {
@@ -2407,6 +2606,7 @@
     dom.settingsCloseBtn = document.getElementById('settingsCloseBtn');
     dom.settingsDoneBtn = document.getElementById('settingsDoneBtn');
     dom.settingsSoundSwitch = document.getElementById('settingsSoundSwitch');
+    dom.settingsMusicSwitch = document.getElementById('settingsMusicSwitch');
     dom.settingsMotionSwitch = document.getElementById('settingsMotionSwitch');
     dom.hudScore = document.getElementById('hudScore');
     dom.hudLevel = document.getElementById('hudLevel');
@@ -2451,6 +2651,7 @@
     // Ensure landing is first screen and canvas stays hidden until start
     dom.canvas.hidden = true;
     syncAudioUI();
+    syncMusicUI();
     syncMotionUI();
     syncFullscreenButton();
     registerLevel(1, LEVEL_1);
@@ -2479,6 +2680,7 @@
     CircleCollision,
     ScoreManager,
     LivesManager,
+    AudioManager,
     startNewGame: () => BubbleScene.startNewGame(),
     getBubbles: () => BubbleScene.bubbles.slice(),
     showScreen,

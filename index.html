@@ -536,7 +536,7 @@
         <footer class="app-footer" role="contentinfo">
           <span class="footer-meta" id="canvasMetrics">Canvas: -- &times; --</span>
           <span class="footer-divider" aria-hidden="true"></span>
-          <span class="footer-meta" id="footerLevelInfo">v0.17.0 &middot; 5 Levels</span>
+          <span class="footer-meta" id="footerLevelInfo">v0.18.0 &middot; 5 Levels</span>
         </footer>
       </div>
     </section>
@@ -581,8 +581,8 @@
         <div class="settings-body">
           <div class="setting-row">
             <div class="setting-info">
-              <span class="setting-name" id="soundSettingLabel">Sound</span>
-              <span class="setting-desc">Toggle game audio feedback</span>
+              <span class="setting-name" id="soundSettingLabel">Sound Effects</span>
+              <span class="setting-desc">Toggle pop, UI and alert sounds</span>
             </div>
             <button
               type="button"
@@ -591,6 +591,23 @@
               role="switch"
               aria-checked="true"
               aria-labelledby="soundSettingLabel"
+            >
+              <span class="toggle-thumb" aria-hidden="true"></span>
+            </button>
+          </div>
+
+          <div class="setting-row">
+            <div class="setting-info">
+              <span class="setting-name" id="musicSettingLabel">Background Music</span>
+              <span class="setting-desc">Looping ambient arcade soundtrack</span>
+            </div>
+            <button
+              type="button"
+              class="toggle-switch"
+              id="settingsMusicSwitch"
+              role="switch"
+              aria-checked="true"
+              aria-labelledby="musicSettingLabel"
             >
               <span class="toggle-thumb" aria-hidden="true"></span>
             </button>
