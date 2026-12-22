@@ -270,7 +270,7 @@
     }
 
     if (dom.footerLevelInfo) {
-      dom.footerLevelInfo.textContent = `v0.7.0 · ${CONFIG.totalLevels} Levels`;
+      dom.footerLevelInfo.textContent = `v0.8.0 · ${CONFIG.totalLevels} Levels`;
     }
   }
 
@@ -760,6 +760,67 @@
   });
 
   /* -------------------------------------------------------------------------
+   * 8a-2. Phase 08 — Reusable Circle-Based Sprite Collision Module
+   *       Kept separate from rendering and movement logic. Uses squared
+   *       distance for fast, accurate point-in-circle hit detection.
+   * ---------------------------------------------------------------------- */
+  const CircleCollision = Object.freeze({
+    /**
+     * Tests whether a pointer coordinate lies inside a bubble's effective circle.
+     *
+     * @param {number} px
+     * @param {number} py
+     * @param {Bubble} bubble
+     * @returns {boolean}
+     */
+    pointInBubble(px, py, bubble) {
+      if (!bubble || bubble.isPopped || !bubble.isActive || bubble.radius <= 0) {
+        return false;
+      }
+      const dx = px - bubble.x;
+      const dy = py - bubble.y;
+      const effectiveRadius = bubble.radius * (bubble.scale || 1);
+      return dx * dx + dy * dy <= effectiveRadius * effectiveRadius;
+    },
+
+    /**
+     * Returns the squared distance between a point and a bubble's center.
+     */
+    distanceSqToBubble(px, py, bubble) {
+      const dx = px - bubble.x;
+      const dy = py - bubble.y;
+      return dx * dx + dy * dy;
+    },
+
+    /**
+     * Finds the single visually topmost bubble hit by (px, py).
+     * Iterates backwards matching canvas draw order so overlapping bubbles
+     * always resolve consistently to the frontmost sprite.
+     *
+     * @param {Bubble[]} bubbles
+     * @param {number} px
+     * @param {number} py
+     * @returns {{ bubble: Bubble, index: number, distanceSq: number } | null}
+     */
+    findTopmostHit(bubbles, px, py) {
+      if (!Array.isArray(bubbles) || bubbles.length === 0) return null;
+
+      for (let i = bubbles.length - 1; i >= 0; i--) {
+        const bubble = bubbles[i];
+        if (this.pointInBubble(px, py, bubble)) {
+          return {
+            bubble,
+            index: i,
+            distanceSq: this.distanceSqToBubble(px, py, bubble),
+          };
+        }
+      }
+
+      return null;
+    },
+  });
+
+  /* -------------------------------------------------------------------------
    * 8b. Phase 04–05 — Bubble Sprite Class & Scene Module
    *     Kept separate from the main game loop via setActiveModule().
    *     No player popping or bubble-to-bubble collision implemented yet.
@@ -1170,14 +1231,8 @@
     },
 
     findBubbleAt(x, y) {
-      // Iterate backwards so visually topmost bubble is selected first
-      for (let i = this.bubbles.length - 1; i >= 0; i--) {
-        const bubble = this.bubbles[i];
-        if (!bubble.isPopped && bubble.isActive && bubble.containsPoint(x, y)) {
-          return bubble;
-        }
-      }
-      return null;
+      const hit = CircleCollision.findTopmostHit(this.bubbles, x, y);
+      return hit ? hit.bubble : null;
     },
 
     updateHover(x, y, inside) {
@@ -1644,6 +1699,7 @@
     config: CONFIG,
     Bubble,
     WallCollision,
+    CircleCollision,
     getBubbles: () => BubbleScene.bubbles.slice(),
     showScreen,
     screenToCanvas,
